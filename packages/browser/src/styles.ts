@@ -80,6 +80,13 @@ img, canvas { display: block; width: auto; height: auto; max-width: 100%; max-he
 .pin-editor input {flex:1;min-width:0;padding:3px;border:0;background:transparent;color:white;}
 .pin-editor input::placeholder {color:#bcbcc2;}
 .pin-editor button[type=submit] {flex:none;width:30px;height:30px;margin:0;padding:0;border:0;border-radius:50%;background:#56565a;color:white;}
+main:has(.review) {display:flex;flex-direction:column;overflow:hidden;padding:0;}
+.review {display:flex;flex-direction:column;min-height:0;}
+.review-content {min-height:0;overflow:auto;padding:14px 16px;}
+.review footer {flex:none;padding:10px 16px;border-top:1px solid var(--line);background:white;}
+.review footer p {margin:0 0 8px;}
+.review-actions {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.review-actions button[type=submit] {width:auto;margin:0;background:${annotationBlue};}
 dialog:has(.metadata) {width:min(680px,calc(100vw - 24px));}
 .metadata {color:var(--secondary);overflow-wrap:anywhere;margin-bottom:12px;}
 .metadata ol {padding-left:22px;}

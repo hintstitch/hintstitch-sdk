@@ -208,18 +208,23 @@ export function createFeedback({
       renderToolbar();
       return;
     }
-    const verifying = stage === "email" || stage === "code";
-    main.innerHTML =
-      stage === "receipt"
-        ? "<h2>Feedback received</h2><p>Your private report link is on its way by email.</p><small></small>"
-        : `<form>${
-            verifying
-              ? stage === "email"
-                ? "<label>Email address<input required type=email autocomplete=email></label>"
-                : "<fieldset class=otp><legend>Verification code</legend></fieldset>"
-              : '<h2>Send</h2><div class="metadata"></div><section></section><div class="tools"><button data-action=back type=button>Back to tools</button></div><label>General comment<textarea rows=3 maxlength=16384></textarea></label>'
-          }
-      <p role=alert></p><button type=submit>${stage === "email" ? "Email me a code" : stage === "code" ? "Verify code" : frozen ? "Retry submission" : "Send feedback"}</button></form>`;
+    if (stage === "review") {
+      main.innerHTML = `<form class="review">
+        <div class="review-content"><h2>Send feedback</h2><div class="metadata"></div><section></section>
+        <label>General comment<textarea rows=3 maxlength=16384></textarea></label></div>
+        <footer><p role=alert></p><div class="review-actions"><button data-action=back type=button>Back to tools</button>
+        <button type=submit>${frozen ? "Retry submission" : "Send feedback"}</button></div></footer></form>`;
+    } else if (stage === "receipt") {
+      main.innerHTML =
+        "<h2>Feedback received</h2><p>Your private conversation link is on its way by email.</p><small></small>";
+    } else {
+      main.innerHTML = `<form>${
+        stage === "email"
+          ? "<label>Email address<input required type=email autocomplete=email></label>"
+          : "<fieldset class=otp><legend>Verification code</legend></fieldset>"
+      }
+        <p role=alert></p><button type=submit>${stage === "email" ? "Email me a code" : "Verify code"}</button></form>`;
+    }
     if (stage === "receipt") {
       main.querySelector("small")!.textContent = "Receipt " + receipt;
       return;
