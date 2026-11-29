@@ -46,16 +46,16 @@ export function assistantChat(
     draft = "";
   let followLatest = true;
   let readingPosition = 0;
-  let writingBelow = false;
-  function showWritingBelow(show: boolean) {
-    writingBelow = show;
+  let unreadBelow = false;
+  function showUnreadBelow(show: boolean) {
+    unreadBelow = show;
     const jump = main.querySelector<HTMLButtonElement>(".jump-latest")!;
-    jump.toggleAttribute("data-writing", show);
+    jump.toggleAttribute("data-unread", show);
     if (show)
-      jump.setAttribute("aria-description", "Hintstitch AI is writing below");
+      jump.setAttribute("aria-description", "Unread reply text below");
     else jump.removeAttribute("aria-description");
     jump.title = show
-      ? "Hintstitch AI is writing below"
+      ? "Unread reply text below"
       : "Jump to latest reply";
   }
   function rememberPosition(log: HTMLElement) {
@@ -118,7 +118,7 @@ export function assistantChat(
     const syncJump = () => {
       rememberPosition(log);
       jump.hidden = followLatest;
-      showWritingBelow(busy && !followLatest && writingBelow);
+      showUnreadBelow(!followLatest && unreadBelow);
     };
     jump.onclick = () => {
       log.focus({ preventScroll: true });
@@ -147,7 +147,7 @@ export function assistantChat(
         if (!liveText) {
           if (partial.trim()) {
             render();
-            if (!followLatest) showWritingBelow(true);
+            if (!followLatest) showUnreadBelow(true);
           }
           return;
         }
@@ -155,7 +155,7 @@ export function assistantChat(
         rememberPosition(log);
         liveText.append(delta);
         if (followLatest) log.scrollTop = log.scrollHeight;
-        else if (!writingBelow && delta.trim()) showWritingBelow(true);
+        else if (!unreadBelow && delta.trim()) showUnreadBelow(true);
       });
       if (
         !Array.isArray(result) ||
