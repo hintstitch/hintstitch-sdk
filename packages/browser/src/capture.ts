@@ -3,9 +3,7 @@ import html2canvas from "html2canvas";
 const sensitive =
   "input,textarea,select,[contenteditable]:not([contenteditable=false]),iframe,canvas,video,object,embed,[data-hintstitch-private]";
 
-export async function captureViewport(
-  selected?: DOMRect,
-): Promise<HTMLCanvasElement> {
+export async function captureViewport(): Promise<HTMLCanvasElement> {
   const width = innerWidth,
     height = innerHeight;
   const scale = Math.min(1, Math.sqrt(4_000_000 / (width * height)));
@@ -73,16 +71,6 @@ export async function captureViewport(
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   canvas.style.removeProperty("width");
   canvas.style.removeProperty("height");
-  if (selected) {
-    ctx.strokeStyle = "#f46921";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(
-      selected.x * scale,
-      selected.y * scale,
-      selected.width * scale,
-      selected.height * scale,
-    );
-  }
   return canvas;
 }
 

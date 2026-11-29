@@ -70,7 +70,13 @@ section:empty, p:empty { display: none; }
 .mark, .muted, small { color: var(--secondary); font-size: 12px; }
 p[role=alert] { color: #963d47; }
 img, canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 27dvh; margin: auto; border: 1px solid var(--line); border-radius: 6px; touch-action: none; cursor: crosshair; }
-canvas.viewport-ink { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; border-radius: 0; z-index: 2147483646; }
+.page-marks { pointer-events:none; position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; border-radius: 0; z-index: 2147483646; }
+.page-marks.drawing {pointer-events:auto;touch-action:none;cursor:crosshair;}
+.pin-editor {position:fixed;z-index:2147483646;box-sizing:border-box;width:min(260px,calc(100vw - 8px));background:white;color:var(--text);padding:8px 12px;border:1px solid var(--line);border-radius:10px;font:400 14px/1.4 system-ui;box-shadow:0 3px 16px #0002;}
+dialog:has(.metadata) {width:min(680px,calc(100vw - 24px));}
+.metadata {color:var(--secondary);overflow-wrap:anywhere;margin-bottom:12px;}
+.metadata ol {padding-left:22px;}
+section img {cursor:default;max-height:40dvh;}
 dialog.bar { inset: auto 0 max(16px, env(safe-area-inset-bottom)) 0; margin: 0 auto; width: max-content; max-width: calc(100vw - 16px); border-radius: 12px; z-index: 2147483647; }
 dialog.anchored { inset: auto var(--anchor-right) var(--anchor-bottom) auto; margin: 0; }
 .bar header, .bar button span { display: none; }
@@ -79,6 +85,9 @@ dialog.anchored { inset: auto var(--anchor-right) var(--anchor-bottom) auto; mar
 .bar button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 36px; min-height: 36px; padding: 6px 9px; font-size: 13px; font-weight: 400; color: #565963; border: 0; }
 .bar button[aria-pressed=true] { color: #4e466c; }
 .bar button[aria-pressed=true] span { display: inline; }
+.bar button[aria-label="Review issue"] {border-left:1px solid var(--line);border-radius:0;}
+.bar button[aria-label="Review issue"] span {display:inline;}
+@media(max-width:460px){.bar button[aria-pressed=true] span{display:none;}}
 .bar button:focus-visible { outline-offset: -2px; }
 .bar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
 .ink, .bar input[type=color] { width: 30px; height: 30px; padding: 3px; border: 1px solid var(--line); border-radius: 7px; background: white; cursor: pointer; }

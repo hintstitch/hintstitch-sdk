@@ -1,10 +1,17 @@
+import { pageTools } from "./page-tools.js";
 import { widgetStyles } from "./styles.js";
 import { mountVerificationCode } from "./verification-code.js";
 import { captureViewport, encode } from "./capture.js";
 
 export type Options = { projectId: string; endpoint?: string };
 type Stage = "email" | "code" | "toolbar" | "review" | "receipt";
-type Draft = { comment: string; path: string; image?: Blob; key: string };
+type Draft = {
+  comment: string;
+  path: string;
+  image?: Blob;
+  metadata: string;
+  key: string;
+};
 export function createFeedback({
   projectId,
   endpoint = "/feedback/v1",
@@ -36,31 +43,18 @@ export function createFeedback({
     frozen: Draft | undefined,
     busy = false,
     destroyed = false;
-  let canvas: HTMLCanvasElement | undefined,
-    selecting: AbortController | undefined;
-  let selected: Element | undefined;
+  const tools = pageTools(shadow, () => {
+    captureRemoved = false;
+    draw();
+  });
+  let context: ReturnType<typeof tools.snapshot>["metadata"] | undefined;
   let capturePath = "";
-  let drawing = false;
   let captureRemoved = false;
   let generation = 0;
-  function leaveDrawing() {
-    if (canvas?.classList.contains("viewport-ink")) {
-      canvas.remove();
-      canvas.classList.remove("viewport-ink");
-    }
-    drawing = false;
-  }
-  type Tool = "Pen" | "Box" | "Arrow";
-  let tool: Tool = "Pen";
-  let ink = "#ef651b";
-  let previous: ImageData | undefined;
   function clearImage() {
     if (url) URL.revokeObjectURL(url);
     url = "";
     image = undefined;
-    canvas = undefined;
-    capturePath = "";
-    previous = undefined;
   }
   let releaseTrigger: (() => void) | undefined;
   function anchorTo(trigger: HTMLElement) {
@@ -104,9 +98,7 @@ export function createFeedback({
   }
   function close() {
     generation++;
-    leaveDrawing();
-    selecting?.abort();
-    selecting = undefined;
+    tools.hide();
     dialog.close();
     releaseTrigger?.();
     releaseTrigger = undefined;
@@ -128,8 +120,7 @@ export function createFeedback({
     });
   function showToolbar() {
     if (!dialog.open || destroyed) return;
-    selecting?.abort();
-    selecting = undefined;
+    tools.show();
     dialog.close();
     stage = "toolbar";
     dialog.classList.add("bar");
@@ -140,9 +131,7 @@ export function createFeedback({
     });
   }
   function showReview() {
-    leaveDrawing();
-    selecting?.abort();
-    selecting = undefined;
+    tools.hide();
     if (dialog.open) dialog.close();
     dialog.classList.remove("bar");
     stage = "review";
@@ -158,37 +147,23 @@ export function createFeedback({
       [
         "Select element",
         "M12.034 12.681a.498.498 0 0 1 .647-.647l9 3.5a.5.5 0 0 1-.033.943l-3.444 1.068a1 1 0 0 0-.66.66l-1.067 3.443a.5.5 0 0 1-.943.033z M5 3a2 2 0 0 0-2 2 M19 3a2 2 0 0 1 2 2 M5 21a2 2 0 0 1-2-2 M9 3h1 M9 21h2 M14 3h1 M3 9v1 M21 9v2 M3 14v1",
-        pick,
+        () => tools.start("Select element"),
       ],
       [
         "Draw",
         "M4 20l4-1 12-12-3-3L5 16z M14 7l3 3",
+        () => tools.start("Draw"),
+      ],
+      ["Comment", "M3 4h18v12H9l-6 5z", () => tools.start("Comment")],
+      [
+        "Review issue",
+        "M4 12h15m-6-6 6 6-6 6",
         async () => {
-          if (drawing) {
-            leaveDrawing();
-            draw();
+          if (frozen || captureRemoved) {
+            showReview();
             return;
           }
-          selecting?.abort();
-          selecting = undefined;
-          if (!canvas && !(await capture())) return;
-          if (!canvas || !dialog.open || stage !== "toolbar") return;
-          drawing = true;
-          tool = "Pen";
-          canvas.classList.add("viewport-ink");
-          canvas.setAttribute("aria-label", "Draw on screenshot");
-          shadow.insertBefore(canvas, dialog);
-          annotate(canvas);
-          draw();
-        },
-      ],
-      [
-        "Comment",
-        "M3 4h18v12H9l-6 5z",
-        async () => {
-          if (!image && !captureRemoved && !frozen && !(await capture()))
-            return;
-          if (dialog.open) showReview();
+          await capture();
         },
       ],
       ["Close feedback", "M6 6l12 12m0-12L6 18", close],
@@ -198,24 +173,23 @@ export function createFeedback({
       button.type = "button";
       button.title = label;
       button.setAttribute("aria-label", label);
-      if (label === "Select element")
-        button.setAttribute("aria-pressed", String(!!selecting));
-      if (label === "Draw")
-        button.setAttribute("aria-pressed", String(drawing));
-      button.disabled =
-        busy || (!!frozen && (label === "Draw" || label === "Select element"));
+      const isTool =
+        label === "Select element" || label === "Draw" || label === "Comment";
+      if (isTool)
+        button.setAttribute("aria-pressed", String(tools.mode === label));
+      button.disabled = busy || (!!frozen && isTool);
       button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><span>${label}</span>`;
       button.onclick = () => {
         if (!busy) void action();
       };
       bar.append(button);
-      if (label === "Draw" && drawing) {
+      if (label === "Draw" && tools.mode === "Draw") {
         const color = document.createElement("input");
         color.type = "color";
-        color.value = ink;
+        color.value = tools.color;
         color.setAttribute("aria-label", "Pen color");
         color.oninput = () => {
-          ink = color.value;
+          tools.color = color.value;
         };
         bar.append(color);
       }
@@ -243,7 +217,7 @@ export function createFeedback({
               ? stage === "email"
                 ? "<label>Email address<input required type=email autocomplete=email></label>"
                 : "<fieldset class=otp><legend>Verification code</legend></fieldset>"
-              : '<h2>Review feedback</h2><section></section><div class="tools"><button data-action=back type=button>Back to tools</button></div><label>Comment<textarea required rows=3 maxlength=16384></textarea></label>'
+              : '<h2>Review issue</h2><div class="metadata"></div><section></section><div class="tools"><button data-action=back type=button>Back to tools</button></div><label>General comment<textarea rows=3 maxlength=16384></textarea></label>'
           }
       <p role=alert></p><button type=submit>${stage === "email" ? "Email me a code" : stage === "code" ? "Verify code" : frozen ? "Retry submission" : "Send feedback"}</button></form>`;
     if (stage === "receipt") {
@@ -274,51 +248,29 @@ export function createFeedback({
       field.oninput = () => {
         comment = field.value;
       };
+      field.required = !image && !context?.elements.length;
+      const metadata = form.querySelector(".metadata")!;
+      metadata.textContent = [
+        projectId,
+        capturePath,
+        context && context.width + " × " + context.height + " px",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      if (context?.elements.length) {
+        const list = document.createElement("ol");
+        for (const entry of context.elements) {
+          const row = document.createElement("li");
+          row.textContent = entry.tag + (entry.note ? " · " + entry.note : "");
+          list.append(row);
+        }
+        metadata.append(list);
+      }
       if (url) {
         const section = form.querySelector("section")!;
         section.innerHTML =
-          '<div class=capture-head><b>Screenshot</b><button type=button data-action=remove>Remove screenshot</button></div><img alt="Screenshot preview" draggable=false><p class=mark>Annotate the preview</p>';
-        const img = section.querySelector("img")!;
-        img.src = url;
-        if (!frozen && canvas) {
-          const tools = document.createElement("div");
-          tools.className = "tools";
-          tools.setAttribute("aria-label", "Annotation tools");
-          for (const name of ["Pen", "Box", "Arrow"] as const) {
-            const button = document.createElement("button");
-            button.type = "button";
-            button.textContent = name;
-            button.setAttribute("aria-pressed", String(name === tool));
-            button.onclick = () => {
-              tool = name;
-              draw();
-            };
-            tools.append(button);
-          }
-          const color = document.createElement("input");
-          color.className = "ink";
-          color.type = "color";
-          color.value = ink;
-          color.setAttribute("aria-label", "Annotation color");
-          color.oninput = () => {
-            ink = color.value;
-          };
-          tools.append(color);
-          const undo = document.createElement("button");
-          undo.type = "button";
-          undo.textContent = "Undo";
-          undo.disabled = !previous || busy;
-          undo.onclick = async () => {
-            if (!previous || !canvas || busy) return;
-            busy = true;
-            canvas.getContext("2d")!.putImageData(previous, 0, 0);
-            previous = undefined;
-            await updatePreview(canvas);
-          };
-          tools.append(undo);
-          section.append(tools);
-          annotate(img);
-        }
+          '<div class=capture-head><b>Screenshot</b><button type=button data-action=remove>Remove screenshot</button></div><img alt="Screenshot preview" draggable=false>';
+        section.querySelector("img")!.src = url;
       }
       form
         .querySelectorAll<HTMLButtonElement>("[data-action]")
@@ -328,7 +280,7 @@ export function createFeedback({
             if (button.dataset.action === "back") showToolbar();
             else if (button.dataset.action === "remove") {
               clearImage();
-              selected = undefined;
+
               captureRemoved = true;
               draw();
             } else void capture();
@@ -346,11 +298,13 @@ export function createFeedback({
             comment,
             path: capturePath || location.pathname,
             image,
+            metadata: JSON.stringify(context),
             key,
           };
           const body = new FormData();
           body.set("comment", frozen.comment);
           body.set("path", frozen.path);
+          body.set("context", frozen.metadata);
           if (frozen.image)
             body.set("screenshot", frozen.image, "viewport.png");
           const response = await fetchApi("/feedback", {
@@ -421,157 +375,42 @@ export function createFeedback({
       }
     };
   }
-  function pick() {
-    leaveDrawing();
-    if (selecting) {
-      selecting.abort();
-      selecting = undefined;
-      draw();
-      return;
-    }
-    selecting = new AbortController();
-    const signal = selecting.signal;
-    draw();
-    document.addEventListener(
-      "keydown",
-      (e) => {
-        if (e.key === "Escape") {
-          e.preventDefault();
-          selecting?.abort();
-          selecting = undefined;
-          draw();
-        }
-      },
-      { signal, capture: true },
-    );
-    document.addEventListener(
-      "click",
-      (e) => {
-        if (e.composedPath().includes(host) || !(e.target instanceof Element))
-          return;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        selected = e.target;
-        showReview();
-        void capture();
-      },
-      { signal, capture: true },
-    );
-  }
   async function capture() {
-    if (busy || destroyed) return false;
+    if (busy || destroyed) return;
     const current = generation;
+    const snapshot = tools.snapshot();
+    context = snapshot.metadata;
+    capturePath = location.pathname;
+    tools.hide();
     busy = true;
     draw();
+    clearImage();
+    let error = "";
     try {
-      const path = location.pathname;
-      const next = await captureViewport(selected?.getBoundingClientRect());
-      const blob = await encode(next);
-      if (destroyed || current !== generation) {
-        busy = false;
-        draw();
-        return false;
+      const canvas = await captureViewport();
+      snapshot.paint(canvas);
+      const blob = await encode(canvas);
+      if (destroyed || current !== generation) return;
+      if (blob.size > 4 * 1024 * 1024) throw Error();
+      image = blob;
+      url = URL.createObjectURL(blob);
+    } catch {
+      error = "Capture unavailable. You can still send a text report.";
+    } finally {
+      busy = false;
+      if (!destroyed && current === generation && dialog.open) {
+        showReview();
+        message(error);
       }
-      if (blob.size > 4 * 1024 * 1024) throw Error();
-      clearImage();
-      capturePath = path;
-      captureRemoved = false;
-      canvas = next;
-      image = blob;
-      url = URL.createObjectURL(blob);
-      busy = false;
-      draw();
-      return true;
-    } catch {
-      busy = false;
-      if (destroyed || current !== generation || !dialog.open) return false;
-      if (stage === "toolbar") showReview();
-      else draw();
-      message("Capture unavailable. You can still send a text report.");
-      return false;
     }
-  }
-  async function updatePreview(source: HTMLCanvasElement) {
-    try {
-      const blob = await encode(source);
-      if (destroyed) return;
-      if (blob.size > 4 * 1024 * 1024) throw Error();
-      URL.revokeObjectURL(url);
-      image = blob;
-      url = URL.createObjectURL(blob);
-      busy = false;
-      draw();
-    } catch {
-      leaveDrawing();
-      if (stage === "toolbar" && dialog.open) showReview();
-      clearImage();
-      busy = false;
-      draw();
-      message("Could not save the annotation. Capture again or send text.");
-    }
-  }
-  function annotate(img: HTMLImageElement | HTMLCanvasElement) {
-    img.onpointerdown = (event) => {
-      if (busy || !canvas || frozen) return;
-      busy = true;
-      if (drawing) draw();
-      const surface = canvas,
-        ctx = surface.getContext("2d")!;
-      previous = ctx.getImageData(0, 0, surface.width, surface.height);
-      const bounds = img.getBoundingClientRect();
-      const point = (e: PointerEvent) => ({
-        x: ((e.clientX - bounds.left) * surface.width) / bounds.width,
-        y: ((e.clientY - bounds.top) * surface.height) / bounds.height,
-      });
-      const start = point(event);
-      if (img !== surface) img.replaceWith(surface);
-      surface.setPointerCapture(event.pointerId);
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = Math.max(3, surface.width / 250);
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(start.x, start.y);
-      const paint = (e: PointerEvent) => {
-        const end = point(e);
-        if (tool === "Pen") {
-          ctx.lineTo(end.x, end.y);
-          ctx.stroke();
-          return;
-        }
-        ctx.putImageData(previous!, 0, 0);
-        if (tool === "Box") {
-          ctx.strokeRect(start.x, start.y, end.x - start.x, end.y - start.y);
-          return;
-        }
-        const angle = Math.atan2(end.y - start.y, end.x - start.x);
-        ctx.beginPath();
-        ctx.moveTo(start.x, start.y);
-        ctx.lineTo(end.x, end.y);
-        for (const delta of [-0.55, 0.55]) {
-          ctx.moveTo(end.x, end.y);
-          ctx.lineTo(
-            end.x - 14 * Math.cos(angle + delta),
-            end.y - 14 * Math.sin(angle + delta),
-          );
-        }
-        ctx.stroke();
-      };
-      surface.onpointermove = paint;
-      surface.onpointerup = surface.onpointercancel = async (e) => {
-        paint(e);
-        surface.onpointermove = null;
-        surface.onpointerup = null;
-        surface.onpointercancel = null;
-        await updatePreview(surface);
-      };
-    };
   }
   async function open(source?: HTMLElement | Event) {
     if (destroyed || dialog.open) return;
     if (stage === "receipt") {
       comment = "";
       captureRemoved = false;
-      selected = undefined;
+      tools.reset();
+      context = undefined;
       key = crypto.randomUUID();
       stage = "email";
     }
