@@ -1,3 +1,4 @@
+import { assistantChat } from "./assistant-chat.js";
 import { pageTools } from "./page-tools.js";
 import { widgetStyles } from "./styles.js";
 import { mountVerificationCode } from "./verification-code.js";
@@ -48,6 +49,7 @@ export function createFeedback({
     draw();
   });
   let context: ReturnType<typeof tools.snapshot>["metadata"] | undefined;
+  let chat: ReturnType<typeof assistantChat> | undefined;
   let capturePath = "";
   let captureRemoved = false;
   let generation = 0;
@@ -215,8 +217,8 @@ export function createFeedback({
         <footer><p role=alert></p><div class="review-actions"><button data-action=back type=button>Back to tools</button>
         <button type=submit>${frozen ? "Retry submission" : "Send feedback"}</button></div></footer></form>`;
     } else if (stage === "receipt") {
-      main.innerHTML =
-        "<h2>Feedback received</h2><p>Your private conversation link is on its way by email.</p><small></small>";
+      chat?.render();
+      return;
     } else {
       main.innerHTML = `<form>${
         stage === "email"
@@ -224,10 +226,6 @@ export function createFeedback({
           : "<fieldset class=otp><legend>Verification code</legend></fieldset>"
       }
         <p role=alert></p><button type=submit>${stage === "email" ? "Email me a code" : "Verify code"}</button></form>`;
-    }
-    if (stage === "receipt") {
-      main.querySelector("small")!.textContent = "Receipt " + receipt;
-      return;
     }
     const form = main.querySelector("form")!;
     const readCode =
@@ -337,6 +335,38 @@ export function createFeedback({
           stage = "receipt";
           clearImage();
           frozen = undefined;
+          chat = assistantChat(
+            main,
+            receipt,
+            (turn, body) =>
+              fetchApi(
+                "/feedback/" + encodeURIComponent(receipt) + "/assistant",
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    turn,
+                    body,
+                    locale: navigator.language,
+                  }),
+                },
+              ),
+            () => {
+              stage = "email";
+              draw();
+            },
+            () => {
+              chat = undefined;
+              receipt = "";
+              comment = "";
+              captureRemoved = false;
+              tools.reset();
+              context = undefined;
+              key = crypto.randomUUID();
+              showToolbar();
+            },
+          );
+          void chat.request();
         } else {
           const input = readCode
             ? readCode()
@@ -365,7 +395,10 @@ export function createFeedback({
             stage = "code";
           } else {
             busy = false;
-            showToolbar();
+            if (chat) {
+              stage = "receipt";
+              void chat.request();
+            } else showToolbar();
             return;
           }
         }
@@ -411,23 +444,24 @@ export function createFeedback({
   }
   async function open(source?: HTMLElement | Event) {
     if (destroyed || dialog.open) return;
-    if (stage === "receipt") {
-      comment = "";
-      captureRemoved = false;
-      tools.reset();
-      context = undefined;
-      key = crypto.randomUUID();
-      stage = "email";
-    }
     const trigger = source instanceof Event ? source.currentTarget : source;
     if (trigger instanceof HTMLElement) anchorTo(trigger);
     dialog.classList.remove("bar");
     dialog.showModal();
+    if (stage === "receipt" && chat) {
+      chat.render();
+      return;
+    }
     main.textContent = "Checking session…";
     try {
       const response = await fetchApi("/sessions");
       if (!response.ok && response.status !== 401) throw Error();
       if (response.ok) {
+        if (chat) {
+          stage = "receipt";
+          void chat.request();
+          return;
+        }
         showToolbar();
         return;
       }

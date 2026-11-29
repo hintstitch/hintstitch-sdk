@@ -55,6 +55,11 @@ button[type=submit] {
 }
 button[type=submit]:hover { background: #474073; }
 button[aria-pressed=true] { background: #efedf5; color: #48416c; border-color: #c9c4dc; }
+.ai-chat [role=log] {max-height:38dvh;overflow:auto;}
+.ai-chat article {padding:8px 10px;margin:6px 0;background:#f5f4fa;border-radius:8px;}
+.ai-chat article strong {font-weight:550;}
+.ai-chat article p {white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 0;}
+.ai-chat [hidden] {display:none;}
 .otp { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; min-width: 0; padding: 0; margin: 10px 0; border: 0; }
 .otp legend { margin-bottom: 7px; padding: 0; font-weight: 450; }
 .otp input { width: 100%; height: 44px; padding: 0; text-align: center; font-size: 20px; font-weight: 450; font-variant-numeric: tabular-nums; }
