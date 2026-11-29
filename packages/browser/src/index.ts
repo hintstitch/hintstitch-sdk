@@ -1,3 +1,4 @@
+import { mountVerificationCode } from "./verification-code.js";
 import { captureViewport, encode } from "./capture.js";
 
 export type Options = { projectId: string; endpoint?: string };
@@ -18,7 +19,13 @@ export function createFeedback({
   host.setAttribute("data-hintstitch-widget", "");
   const shadow = host.attachShadow({ mode: "open" });
   shadow.innerHTML = `<style>
-  :host{all:initial}dialog{box-sizing:border-box;position:fixed;margin:auto 20px 20px auto;width:min(420px,calc(100vw - 32px));max-height:90dvh;padding:0;border:1px solid #dcdce8;border-radius:16px;box-shadow:0 18px 60px #15132e38;color:#19182b;font:15px/1.5 system-ui;background:white}dialog::backdrop{background:#17152d33}dialog[open]{display:flex;flex-direction:column;overflow:hidden}main{overflow:auto;min-height:0}header{flex:none;position:sticky;top:0;z-index:1;background:white;padding:12px 16px;border-bottom:1px solid #e3e3eb;display:flex;justify-content:space-between;align-items:center}strong{font-size:18px}main{padding:12px 16px}h2{font-size:16px;margin:0 0 10px}section:empty{display:none}section{border:1px solid #dddde6;border-radius:9px;padding:8px;background:#f6f6fa;margin-bottom:8px}.capture-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;font-size:12px}.capture-head button,.tools button{font-size:12px}.capture-head button{padding:3px 7px}.mark{color:#4936ca;font-size:12px}label{display:grid;gap:5px;font-weight:600;margin:12px 0}input,textarea{font:inherit;padding:9px;border:1px solid #cacbd8;border-radius:7px;resize:vertical}button{font:inherit;font-weight:550;color:inherit;background:white;border:1px solid #d8d8e0;border-radius:7px;padding:6px 12px;cursor:pointer}button:disabled{opacity:.5}button[type=submit]{background:#4935cd;color:white;width:100%;margin-top:10px}button[aria-pressed=true]{color:#4936ca;border-color:#8275df;background:#f3f1ff}.ink{width:28px;height:28px;padding:2px}.tools{align-items:center;margin:5px 0}p:empty{display:none}p[role=alert]{color:#922b32}img,canvas{width:auto;height:auto;max-width:100%;max-height:27dvh;display:block;margin:auto;touch-action:none;border:1px solid #d8d8e0;border-radius:8px;cursor:crosshair}.tools{display:flex;gap:6px;flex-wrap:wrap}.muted{color:#58596b;font-size:13px}</style>
+  :host{all:initial}dialog{box-sizing:border-box;position:fixed;margin:auto 20px 20px auto;width:min(420px,calc(100vw - 32px));max-height:90dvh;padding:0;border:1px solid #dcdce8;border-radius:16px;box-shadow:0 18px 60px #15132e38;color:#19182b;font:15px/1.5 system-ui;background:white}dialog::backdrop{background:#17152d33}dialog[open]{display:flex;flex-direction:column;overflow:hidden}main{overflow:auto;min-height:0}header{flex:none;position:sticky;top:0;z-index:1;background:white;padding:12px 16px;border-bottom:1px solid #e3e3eb;display:flex;justify-content:space-between;align-items:center}strong{font-size:18px}main{padding:12px 16px}h2{font-size:16px;margin:0 0 10px}section:empty{display:none}section{border:1px solid #dddde6;border-radius:9px;padding:8px;background:#f6f6fa;margin-bottom:8px}.capture-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;font-size:12px}.capture-head button,.tools button{font-size:12px}.capture-head button{padding:3px 7px}.mark{color:#4936ca;font-size:12px}label{display:grid;gap:5px;font-weight:600;margin:12px 0}input,textarea{font:inherit;padding:9px;border:1px solid #cacbd8;border-radius:7px;resize:vertical}button{font:inherit;font-weight:550;color:inherit;background:white;border:1px solid #d8d8e0;border-radius:7px;padding:6px 12px;cursor:pointer}button:disabled{opacity:.5}button[type=submit]{background:#4935cd;color:white;width:100%;margin-top:10px}button[aria-pressed=true]{color:#4936ca;border-color:#8275df;background:#f3f1ff}.ink{width:28px;height:28px;padding:2px}.tools{align-items:center;margin:5px 0}p:empty{display:none}p[role=alert]{color:#922b32}img,canvas{width:auto;height:auto;max-width:100%;max-height:27dvh;display:block;margin:auto;touch-action:none;border:1px solid #d8d8e0;border-radius:8px;cursor:crosshair}.tools{display:flex;gap:6px;flex-wrap:wrap}.muted{color:#58596b;font-size:13px}
+  .otp{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;min-width:0;border:0;padding:0;margin:12px 0}
+  .otp legend{padding:0;margin-bottom:6px;font-weight:600}
+  .otp input{box-sizing:border-box;width:100%;min-width:0;height:44px;text-align:center;padding:0;font:600 20px/1 system-ui;font-variant-numeric:tabular-nums}
+  .another-code{display:block;margin:8px auto 0;border:0;background:transparent;color:#4935cd}
+  .another-code:hover{text-decoration:underline}.another-code:focus-visible,.otp input:focus-visible{outline:2px solid #6251d7;outline-offset:2px}
+  </style>
   <dialog aria-label="Hintstitch feedback"><header><strong>Hintstitch</strong><button aria-label="Close feedback">×</button></header><main></main></dialog>`;
   document.body.append(host);
   const dialog = shadow.querySelector("dialog")!,
@@ -76,7 +83,7 @@ export function createFeedback({
             verifying
               ? stage === "email"
                 ? "<label>Email address<input required type=email autocomplete=email></label>"
-                : '<label>Verification code<input required inputmode=numeric pattern="[0-9]{6}" autocomplete=one-time-code></label>'
+                : "<fieldset class=otp><legend>Verification code</legend></fieldset>"
               : '<h2>Review feedback</h2><section></section><div class="tools"><button data-action=capture type=button>Capture viewport</button><button data-action=select type=button>Select element</button></div><label>Comment<textarea required rows=3 maxlength=16384></textarea></label>'
           }
       <p role=alert></p><button type=submit>${stage === "email" ? "Email me a code" : stage === "code" ? "Verify code" : frozen ? "Retry submission" : "Send feedback"}</button></form>`;
@@ -85,9 +92,14 @@ export function createFeedback({
       return;
     }
     const form = main.querySelector("form")!;
+    const readCode =
+      stage === "code"
+        ? mountVerificationCode(form.querySelector("fieldset")!)
+        : undefined;
     if (stage === "code") {
       const reset = document.createElement("button");
       reset.type = "button";
+      reset.className = "another-code";
       reset.textContent = "Use another code";
       reset.onclick = () => {
         stage = "email";
@@ -207,7 +219,9 @@ export function createFeedback({
           clearImage();
           frozen = undefined;
         } else {
-          const input = form.querySelector("input")!.value;
+          const input = readCode
+            ? readCode()
+            : form.querySelector("input")!.value;
           if (stage === "email") email = input;
           const response = await fetchApi(
             stage === "email" ? "/challenges" : "/sessions",
