@@ -2,7 +2,7 @@ import { mountVerificationCode } from "./verification-code.js";
 import { captureViewport, encode } from "./capture.js";
 
 export type Options = { projectId: string; endpoint?: string };
-type Stage = "email" | "code" | "review" | "receipt";
+type Stage = "email" | "code" | "toolbar" | "review" | "receipt";
 type Draft = { comment: string; path: string; image?: Blob; key: string };
 export function createFeedback({
   projectId,
@@ -25,6 +25,12 @@ export function createFeedback({
   .otp input{box-sizing:border-box;width:100%;min-width:0;height:44px;text-align:center;padding:0;font:600 20px/1 system-ui;font-variant-numeric:tabular-nums}
   .another-code{display:block;margin:8px auto 0;border:0;background:transparent;color:#4935cd}
   .another-code:hover{text-decoration:underline}.another-code:focus-visible,.otp input:focus-visible{outline:2px solid #6251d7;outline-offset:2px}
+  dialog.bar{inset:auto 0 max(16px,env(safe-area-inset-bottom)) 0;margin:0 auto;width:max-content;max-width:calc(100vw - 16px);z-index:2147483647;border-radius:14px}
+  .bar header{display:none}.bar main{padding:5px}.bar [role=toolbar]{display:flex;gap:3px;align-items:center}
+  .bar button{border:0;display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:6px 9px}
+  .bar button:hover,.bar button:focus-visible{background:#efedff}.bar button span{display:none}
+  .bar button[aria-pressed=true] span,.bar button:focus-visible span,.bar button:hover span{display:inline}
+  .bar svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   </style>
   <dialog aria-label="Hintstitch feedback"><header><strong>Hintstitch</strong><button aria-label="Close feedback">×</button></header><main></main></dialog>`;
   document.body.append(host);
@@ -60,6 +66,7 @@ export function createFeedback({
   }
   function close() {
     selecting?.abort();
+    selecting = undefined;
     dialog.close();
   }
   shadow.querySelector("header button")!.addEventListener("click", close);
@@ -73,8 +80,88 @@ export function createFeedback({
       credentials: "same-origin",
       signal: abort.signal,
     });
+  function showToolbar() {
+    if (!dialog.open || destroyed) return;
+    selecting?.abort();
+    selecting = undefined;
+    dialog.close();
+    stage = "toolbar";
+    dialog.classList.add("bar");
+    dialog.show();
+    draw();
+    (main.querySelector("button:not(:disabled)") as HTMLButtonElement)?.focus({
+      preventScroll: true,
+    });
+  }
+  function showReview() {
+    selecting?.abort();
+    selecting = undefined;
+    if (dialog.open) dialog.close();
+    dialog.classList.remove("bar");
+    stage = "review";
+    dialog.showModal();
+    draw();
+  }
+  function renderToolbar() {
+    const bar = document.createElement("div");
+    bar.setAttribute("role", "toolbar");
+    bar.setAttribute("aria-label", "Feedback tools");
+    const actions = [
+      ["Select element", "M4 3l6 17 3-7 7-3z", pick],
+      [
+        "Capture viewport",
+        "M3 7h5l2-3h4l2 3h5v13H3z M15 13a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+        () => {
+          selected = undefined;
+          showReview();
+          void capture();
+        },
+      ],
+      [
+        "Draw",
+        "M4 20l4-1 12-12-3-3L5 16z M14 7l3 3",
+        () => {
+          tool = "Pen";
+          showReview();
+          if (!canvas) {
+            selected = undefined;
+            void capture();
+          }
+        },
+      ],
+      ["Comment", "M3 4h18v12H9l-6 5z", showReview],
+      ["Close feedback", "M6 6l12 12m0-12L6 18", close],
+    ] as const;
+    for (const [label, path, action] of actions) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.title = label;
+      button.setAttribute("aria-label", label);
+      if (label === "Select element")
+        button.setAttribute("aria-pressed", String(!!selecting));
+      button.disabled =
+        !!frozen &&
+        (label === "Select element" ||
+          label === "Capture viewport" ||
+          label === "Draw");
+      button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><span>${label}</span>`;
+      button.onclick = action;
+      bar.append(button);
+    }
+    bar.onkeydown = (e) => {
+      if (e.key === "Escape") {
+        close();
+        e.preventDefault();
+      }
+    };
+    main.replaceChildren(bar);
+  }
   function draw() {
     if (destroyed) return;
+    if (stage === "toolbar") {
+      renderToolbar();
+      return;
+    }
     const verifying = stage === "email" || stage === "code";
     main.innerHTML =
       stage === "receipt"
@@ -84,7 +171,7 @@ export function createFeedback({
               ? stage === "email"
                 ? "<label>Email address<input required type=email autocomplete=email></label>"
                 : "<fieldset class=otp><legend>Verification code</legend></fieldset>"
-              : '<h2>Review feedback</h2><section></section><div class="tools"><button data-action=capture type=button>Capture viewport</button><button data-action=select type=button>Select element</button></div><label>Comment<textarea required rows=3 maxlength=16384></textarea></label>'
+              : '<h2>Review feedback</h2><section></section><div class="tools"><button data-action=back type=button>Back to tools</button></div><label>Comment<textarea required rows=3 maxlength=16384></textarea></label>'
           }
       <p role=alert></p><button type=submit>${stage === "email" ? "Email me a code" : stage === "code" ? "Verify code" : frozen ? "Retry submission" : "Send feedback"}</button></form>`;
     if (stage === "receipt") {
@@ -166,7 +253,7 @@ export function createFeedback({
         .forEach((button) => {
           button.disabled = !!frozen || busy;
           button.onclick = () => {
-            if (button.dataset.action === "select") pick();
+            if (button.dataset.action === "back") showToolbar();
             else if (button.dataset.action === "remove") {
               clearImage();
               selected = undefined;
@@ -244,7 +331,10 @@ export function createFeedback({
           if (stage === "email") {
             challenge = (await response.json()).challengeId;
             stage = "code";
-          } else stage = "review";
+          } else {
+            showToolbar();
+            return;
+          }
         }
         busy = false;
         draw();
@@ -258,29 +348,39 @@ export function createFeedback({
     };
   }
   function pick() {
-    close();
+    if (selecting) {
+      selecting.abort();
+      selecting = undefined;
+      draw();
+      return;
+    }
     selecting = new AbortController();
-    const cancel = () => {
-      selecting?.abort();
-      if (!destroyed && !dialog.open) dialog.showModal();
-    };
+    const signal = selecting.signal;
+    draw();
     document.addEventListener(
       "keydown",
       (e) => {
-        if (e.key === "Escape") cancel();
+        if (e.key === "Escape") {
+          e.preventDefault();
+          selecting?.abort();
+          selecting = undefined;
+          draw();
+        }
       },
-      { signal: selecting.signal },
+      { signal, capture: true },
     );
     document.addEventListener(
       "click",
       (e) => {
+        if (e.composedPath().includes(host) || !(e.target instanceof Element))
+          return;
         e.preventDefault();
         e.stopImmediatePropagation();
-        if (e.target instanceof Element) selected = e.target;
-        cancel();
+        selected = e.target;
+        showReview();
         void capture();
       },
-      { once: true, capture: true, signal: selecting.signal },
+      { signal, capture: true },
     );
   }
   async function capture() {
@@ -387,12 +487,17 @@ export function createFeedback({
       key = crypto.randomUUID();
       stage = "email";
     }
+    dialog.classList.remove("bar");
     dialog.showModal();
     main.textContent = "Checking session…";
     try {
       const response = await fetchApi("/sessions");
       if (!response.ok && response.status !== 401) throw Error();
-      stage = response.ok ? "review" : stage === "code" ? "code" : "email";
+      if (response.ok) {
+        showToolbar();
+        return;
+      }
+      stage = stage === "code" ? "code" : "email";
       draw();
     } catch {
       main.textContent =
