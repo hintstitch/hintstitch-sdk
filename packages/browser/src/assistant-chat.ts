@@ -44,11 +44,21 @@ export function assistantChat(
   let busy = false,
     error = "",
     draft = "";
+  let followLatest = true;
+  let readingPosition = 0;
+  function rememberPosition(log: HTMLElement) {
+    if (!log.clientHeight) return;
+    readingPosition = log.scrollTop;
+    // Scroll offsets can be fractional even though the viewport metrics are rounded.
+    followLatest = log.scrollHeight - log.clientHeight - readingPosition <= 1;
+  }
   function render() {
+    const previous = main.querySelector<HTMLElement>("[role=log]");
+    if (previous) rememberPosition(previous);
     main.innerHTML =
       '<div class="ai-chat"><h2>Feedback received</h2><div role="log" aria-label="AI conversation"></div><div role="status" class="ai-activity"></div><p role="alert"></p><form><label>Your reply<textarea rows="2" maxlength="4096" required></textarea></label><button type="submit">Reply to AI</button></form><button type="button" class="retry">Retry AI response</button><button type="button" class="another-code">New feedback</button><details class="ai-receipt"><summary>Receipt</summary><small></small></details></div>';
     main.querySelector("small")!.textContent = receipt;
-    const log = main.querySelector("[role=log]")!;
+    const log = main.querySelector<HTMLElement>("[role=log]")!;
     const append = (kind: string, body: string) => {
       const article = document.createElement("article"),
         by = document.createElement("strong"),
@@ -91,7 +101,8 @@ export function assistantChat(
     const next = main.querySelector<HTMLButtonElement>(".another-code")!;
     next.onclick = finish;
     next.hidden = busy;
-    log.scrollTop = log.scrollHeight;
+    log.scrollTop = followLatest ? log.scrollHeight : readingPosition;
+    log.onscroll = () => rememberPosition(log);
   }
   async function request() {
     if (busy || pending === undefined) return;
@@ -113,10 +124,10 @@ export function assistantChat(
           if (partial.trim()) render();
           return;
         }
-        const log = liveText.closest("[role=log]")!;
-        const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 8;
+        const log = liveText.closest<HTMLElement>("[role=log]")!;
+        rememberPosition(log);
         liveText.append(delta);
-        if (atEnd) log.scrollTop = log.scrollHeight;
+        if (followLatest) log.scrollTop = log.scrollHeight;
       });
       if (
         !Array.isArray(result) ||
