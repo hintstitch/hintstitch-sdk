@@ -158,7 +158,7 @@ export function createFeedback({
       ],
       ["Comment", "M3 4h18v12H9l-6 5z", () => tools.start("Comment")],
       [
-        "Send",
+        "Send & chat with AI",
         "M4 12h15m-6-6 6 6-6 6",
         async () => {
           if (frozen || captureRemoved) {
@@ -174,10 +174,10 @@ export function createFeedback({
       const button = document.createElement("button");
       button.type = "button";
       button.title =
-        label === "Send"
+        label === "Send & chat with AI"
           ? "Review your feedback and start a chat with Hintstitch AI"
           : label;
-      if (label === "Send")
+      if (label === "Send & chat with AI")
         button.setAttribute("aria-description", button.title);
       button.setAttribute("aria-label", label);
       const isTool =
