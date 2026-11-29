@@ -1,0 +1,85 @@
+// Scoped to the widget's shadow root, including its non-modal drawing toolbar.
+export const widgetStyles = `
+:host {
+  all: initial;
+  --text: #30323a;
+  --secondary: #60636e;
+  --line: #dbdde3;
+  --accent: #514a85;
+  --focus: #6256a6;
+}
+dialog {
+  box-sizing: border-box;
+  position: fixed;
+  margin: auto 16px 16px auto;
+  width: min(400px, calc(100vw - 32px));
+  max-height: 90dvh;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #fff;
+  color: var(--text);
+  font: 400 14px/1.5 system-ui, sans-serif;
+  box-shadow: 0 6px 24px rgb(30 33 44 / 10%), 0 1px 3px rgb(30 33 44 / 5%);
+}
+dialog::backdrop { background: rgb(25 28 37 / 9%); }
+dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+header {
+  flex: none; padding: 10px 16px; border-bottom: 1px solid #eeeff2;
+  display: flex; align-items: center; justify-content: space-between;
+}
+header strong { font-size: 15px; font-weight: 550; letter-spacing: -.025em; }
+header button { width: 32px; height: 32px; border: 0; color: var(--secondary); font-size: 18px; }
+main { padding: 14px 16px; overflow: auto; min-height: 0; }
+h2 { font-size: 15px; line-height: 1.4; font-weight: 550; margin: 0 0 12px; }
+label { display: grid; gap: 6px; margin: 12px 0; font-weight: 450; }
+input, textarea, button { font: inherit; color: inherit; }
+input, textarea {
+  box-sizing: border-box; min-width: 0; padding: 9px 10px;
+  background: white; border: 1px solid #cdd0d8; border-radius: 7px;
+}
+textarea { resize: vertical; }
+button {
+  background: transparent; border: 1px solid var(--line); border-radius: 7px;
+  padding: 6px 10px; font-weight: 450; cursor: pointer;
+}
+button:hover { background: #f4f4f7; }
+button:disabled { cursor: default; opacity: .5; }
+button:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--focus); outline-offset: 2px;
+}
+button[type=submit] {
+  width: 100%; margin-top: 10px; padding: 8px 12px;
+  color: white; background: var(--accent); border: 0; font-weight: 500;
+}
+button[type=submit]:hover { background: #474073; }
+button[aria-pressed=true] { background: #efedf5; color: #48416c; border-color: #c9c4dc; }
+.otp { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; min-width: 0; padding: 0; margin: 10px 0; border: 0; }
+.otp legend { margin-bottom: 7px; padding: 0; font-weight: 450; }
+.otp input { width: 100%; height: 44px; padding: 0; text-align: center; font-size: 20px; font-weight: 450; font-variant-numeric: tabular-nums; }
+.another-code { display: block; margin: 7px auto 0; border: 0; color: var(--secondary); font-size: 13px; }
+.another-code:hover { text-decoration: underline; }
+section { border: 1px solid #e2e3e9; background: #fafafb; border-radius: 9px; padding: 8px; margin-bottom: 8px; }
+section:empty, p:empty { display: none; }
+.capture-head, .tools { display: flex; align-items: center; gap: 6px; }
+.capture-head { justify-content: space-between; margin-bottom: 8px; font-size: 12px; }
+.capture-head b { font-weight: 500; }
+.capture-head button, .tools button { font-size: 12px; }
+.capture-head button { padding: 3px 7px; border: 0; color: var(--secondary); }
+.tools { flex-wrap: wrap; margin: 5px 0; }
+.mark, .muted, small { color: var(--secondary); font-size: 12px; }
+p[role=alert] { color: #963d47; }
+img, canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 27dvh; margin: auto; border: 1px solid var(--line); border-radius: 6px; touch-action: none; cursor: crosshair; }
+canvas.viewport-ink { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; border-radius: 0; z-index: 2147483646; }
+dialog.bar { inset: auto 0 max(16px, env(safe-area-inset-bottom)) 0; margin: 0 auto; width: max-content; max-width: calc(100vw - 16px); border-radius: 12px; z-index: 2147483647; }
+.bar header, .bar button span { display: none; }
+.bar main { padding: 4px; }
+.bar [role=toolbar] { display: flex; align-items: center; gap: 2px; }
+.bar button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 36px; min-height: 36px; padding: 6px 9px; font-size: 13px; font-weight: 400; color: #565963; border: 0; }
+.bar button[aria-pressed=true] { color: #4e466c; }
+.bar button[aria-pressed=true] span { display: inline; }
+.bar button:focus-visible { outline-offset: -2px; }
+.bar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.ink, .bar input[type=color] { width: 30px; height: 30px; padding: 3px; border: 1px solid var(--line); border-radius: 7px; background: white; cursor: pointer; }
+@media (pointer: coarse) { .bar button { min-height: 44px; min-width: 44px; } }
+`;

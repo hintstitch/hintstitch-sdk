@@ -1,3 +1,4 @@
+import { widgetStyles } from "./styles.js";
 import { mountVerificationCode } from "./verification-code.js";
 import { captureViewport, encode } from "./capture.js";
 
@@ -18,20 +19,7 @@ export function createFeedback({
   const host = document.createElement("div");
   host.setAttribute("data-hintstitch-widget", "");
   const shadow = host.attachShadow({ mode: "open" });
-  shadow.innerHTML = `<style>
-  :host{all:initial}dialog{box-sizing:border-box;position:fixed;margin:auto 20px 20px auto;width:min(420px,calc(100vw - 32px));max-height:90dvh;padding:0;border:1px solid #dcdce8;border-radius:16px;box-shadow:0 18px 60px #15132e38;color:#19182b;font:15px/1.5 system-ui;background:white}dialog::backdrop{background:#17152d33}dialog[open]{display:flex;flex-direction:column;overflow:hidden}main{overflow:auto;min-height:0}header{flex:none;position:sticky;top:0;z-index:1;background:white;padding:12px 16px;border-bottom:1px solid #e3e3eb;display:flex;justify-content:space-between;align-items:center}strong{font-size:18px}main{padding:12px 16px}h2{font-size:16px;margin:0 0 10px}section:empty{display:none}section{border:1px solid #dddde6;border-radius:9px;padding:8px;background:#f6f6fa;margin-bottom:8px}.capture-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;font-size:12px}.capture-head button,.tools button{font-size:12px}.capture-head button{padding:3px 7px}.mark{color:#4936ca;font-size:12px}label{display:grid;gap:5px;font-weight:600;margin:12px 0}input,textarea{font:inherit;padding:9px;border:1px solid #cacbd8;border-radius:7px;resize:vertical}button{font:inherit;font-weight:550;color:inherit;background:white;border:1px solid #d8d8e0;border-radius:7px;padding:6px 12px;cursor:pointer}button:disabled{opacity:.5}button[type=submit]{background:#4935cd;color:white;width:100%;margin-top:10px}button[aria-pressed=true]{color:#4936ca;border-color:#8275df;background:#f3f1ff}.ink{width:28px;height:28px;padding:2px}.tools{align-items:center;margin:5px 0}p:empty{display:none}p[role=alert]{color:#922b32}img,canvas{width:auto;height:auto;max-width:100%;max-height:27dvh;display:block;margin:auto;touch-action:none;border:1px solid #d8d8e0;border-radius:8px;cursor:crosshair}.tools{display:flex;gap:6px;flex-wrap:wrap}.muted{color:#58596b;font-size:13px}
-  .otp{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;min-width:0;border:0;padding:0;margin:12px 0}
-  .otp legend{padding:0;margin-bottom:6px;font-weight:600}
-  .otp input{box-sizing:border-box;width:100%;min-width:0;height:44px;text-align:center;padding:0;font:600 20px/1 system-ui;font-variant-numeric:tabular-nums}
-  .another-code{display:block;margin:8px auto 0;border:0;background:transparent;color:#4935cd}
-  .another-code:hover{text-decoration:underline}.another-code:focus-visible,.otp input:focus-visible{outline:2px solid #6251d7;outline-offset:2px}
-  dialog.bar{inset:auto 0 max(16px,env(safe-area-inset-bottom)) 0;margin:0 auto;width:max-content;max-width:calc(100vw - 16px);z-index:2147483647;border-radius:14px}
-  .bar header{display:none}.bar main{padding:5px}.bar [role=toolbar]{display:flex;gap:3px;align-items:center}
-  .bar button{border:0;display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:6px 9px}
-  .bar button:hover,.bar button:focus-visible{background:#efedff}.bar button span{display:none}
-  .bar button[aria-pressed=true] span{display:inline}.bar button:focus-visible{outline:2px solid #6251d7;outline-offset:-2px}
-  .bar svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-  </style>
+  shadow.innerHTML = `<style>${widgetStyles}</style>
   <dialog aria-label="Hintstitch feedback"><header><strong>Hintstitch</strong><button aria-label="Close feedback">×</button></header><main></main></dialog>`;
   document.body.append(host);
   const dialog = shadow.querySelector("dialog")!,
@@ -52,6 +40,16 @@ export function createFeedback({
     selecting: AbortController | undefined;
   let selected: Element | undefined;
   let capturePath = "";
+  let drawing = false;
+  let captureRemoved = false;
+  let generation = 0;
+  function leaveDrawing() {
+    if (canvas?.classList.contains("viewport-ink")) {
+      canvas.remove();
+      canvas.classList.remove("viewport-ink");
+    }
+    drawing = false;
+  }
   type Tool = "Pen" | "Box" | "Arrow";
   let tool: Tool = "Pen";
   let ink = "#ef651b";
@@ -65,6 +63,8 @@ export function createFeedback({
     previous = undefined;
   }
   function close() {
+    generation++;
+    leaveDrawing();
     selecting?.abort();
     selecting = undefined;
     dialog.close();
@@ -94,6 +94,7 @@ export function createFeedback({
     });
   }
   function showReview() {
+    leaveDrawing();
     selecting?.abort();
     selecting = undefined;
     if (dialog.open) dialog.close();
@@ -106,30 +107,44 @@ export function createFeedback({
     const bar = document.createElement("div");
     bar.setAttribute("role", "toolbar");
     bar.setAttribute("aria-label", "Feedback tools");
+    // SquareDashedMousePointer geometry from Lucide (see LICENSE.lucide).
     const actions = [
-      ["Select element", "M4 3l6 17 3-7 7-3z", pick],
       [
-        "Capture viewport",
-        "M3 7h5l2-3h4l2 3h5v13H3z M15 13a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
-        () => {
-          selected = undefined;
-          showReview();
-          void capture();
-        },
+        "Select element",
+        "M12.034 12.681a.498.498 0 0 1 .647-.647l9 3.5a.5.5 0 0 1-.033.943l-3.444 1.068a1 1 0 0 0-.66.66l-1.067 3.443a.5.5 0 0 1-.943.033z M5 3a2 2 0 0 0-2 2 M19 3a2 2 0 0 1 2 2 M5 21a2 2 0 0 1-2-2 M9 3h1 M9 21h2 M14 3h1 M3 9v1 M21 9v2 M3 14v1",
+        pick,
       ],
       [
         "Draw",
         "M4 20l4-1 12-12-3-3L5 16z M14 7l3 3",
-        () => {
-          tool = "Pen";
-          showReview();
-          if (!canvas) {
-            selected = undefined;
-            void capture();
+        async () => {
+          if (drawing) {
+            leaveDrawing();
+            draw();
+            return;
           }
+          selecting?.abort();
+          selecting = undefined;
+          if (!canvas && !(await capture())) return;
+          if (!canvas || !dialog.open || stage !== "toolbar") return;
+          drawing = true;
+          tool = "Pen";
+          canvas.classList.add("viewport-ink");
+          canvas.setAttribute("aria-label", "Draw on screenshot");
+          shadow.insertBefore(canvas, dialog);
+          annotate(canvas);
+          draw();
         },
       ],
-      ["Comment", "M3 4h18v12H9l-6 5z", showReview],
+      [
+        "Comment",
+        "M3 4h18v12H9l-6 5z",
+        async () => {
+          if (!image && !captureRemoved && !frozen && !(await capture()))
+            return;
+          if (dialog.open) showReview();
+        },
+      ],
       ["Close feedback", "M6 6l12 12m0-12L6 18", close],
     ] as const;
     for (const [label, path, action] of actions) {
@@ -139,14 +154,25 @@ export function createFeedback({
       button.setAttribute("aria-label", label);
       if (label === "Select element")
         button.setAttribute("aria-pressed", String(!!selecting));
+      if (label === "Draw")
+        button.setAttribute("aria-pressed", String(drawing));
       button.disabled =
-        !!frozen &&
-        (label === "Select element" ||
-          label === "Capture viewport" ||
-          label === "Draw");
+        busy || (!!frozen && (label === "Draw" || label === "Select element"));
       button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><span>${label}</span>`;
-      button.onclick = action;
+      button.onclick = () => {
+        if (!busy) void action();
+      };
       bar.append(button);
+      if (label === "Draw" && drawing) {
+        const color = document.createElement("input");
+        color.type = "color";
+        color.value = ink;
+        color.setAttribute("aria-label", "Pen color");
+        color.oninput = () => {
+          ink = color.value;
+        };
+        bar.append(color);
+      }
     }
     bar.onkeydown = (e) => {
       if (e.key === "Escape") {
@@ -257,6 +283,7 @@ export function createFeedback({
             else if (button.dataset.action === "remove") {
               clearImage();
               selected = undefined;
+              captureRemoved = true;
               draw();
             } else void capture();
           };
@@ -332,6 +359,7 @@ export function createFeedback({
             challenge = (await response.json()).challengeId;
             stage = "code";
           } else {
+            busy = false;
             showToolbar();
             return;
           }
@@ -348,6 +376,7 @@ export function createFeedback({
     };
   }
   function pick() {
+    leaveDrawing();
     if (selecting) {
       selecting.abort();
       selecting = undefined;
@@ -384,26 +413,36 @@ export function createFeedback({
     );
   }
   async function capture() {
-    if (busy || destroyed) return;
+    if (busy || destroyed) return false;
+    const current = generation;
     busy = true;
     draw();
     try {
       const path = location.pathname;
       const next = await captureViewport(selected?.getBoundingClientRect());
       const blob = await encode(next);
-      if (destroyed) return;
+      if (destroyed || current !== generation) {
+        busy = false;
+        draw();
+        return false;
+      }
       if (blob.size > 4 * 1024 * 1024) throw Error();
       clearImage();
       capturePath = path;
+      captureRemoved = false;
       canvas = next;
       image = blob;
       url = URL.createObjectURL(blob);
       busy = false;
       draw();
+      return true;
     } catch {
       busy = false;
-      draw();
+      if (destroyed || current !== generation || !dialog.open) return false;
+      if (stage === "toolbar") showReview();
+      else draw();
       message("Capture unavailable. You can still send a text report.");
+      return false;
     }
   }
   async function updatePreview(source: HTMLCanvasElement) {
@@ -417,17 +456,19 @@ export function createFeedback({
       busy = false;
       draw();
     } catch {
-      // Keep the last confirmed preview and upload together if encoding fails.
+      leaveDrawing();
+      if (stage === "toolbar" && dialog.open) showReview();
       clearImage();
       busy = false;
       draw();
       message("Could not save the annotation. Capture again or send text.");
     }
   }
-  function annotate(img: HTMLImageElement) {
+  function annotate(img: HTMLImageElement | HTMLCanvasElement) {
     img.onpointerdown = (event) => {
       if (busy || !canvas || frozen) return;
       busy = true;
+      if (drawing) draw();
       const surface = canvas,
         ctx = surface.getContext("2d")!;
       previous = ctx.getImageData(0, 0, surface.width, surface.height);
@@ -437,7 +478,7 @@ export function createFeedback({
         y: ((e.clientY - bounds.top) * surface.height) / bounds.height,
       });
       const start = point(event);
-      img.replaceWith(surface);
+      if (img !== surface) img.replaceWith(surface);
       surface.setPointerCapture(event.pointerId);
       ctx.strokeStyle = ink;
       ctx.lineWidth = Math.max(3, surface.width / 250);
@@ -483,6 +524,7 @@ export function createFeedback({
     if (destroyed || dialog.open) return;
     if (stage === "receipt") {
       comment = "";
+      captureRemoved = false;
       selected = undefined;
       key = crypto.randomUUID();
       stage = "email";
