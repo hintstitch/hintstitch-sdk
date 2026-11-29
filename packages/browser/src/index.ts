@@ -349,7 +349,10 @@ export function createFeedback({
                 "/feedback/" + encodeURIComponent(receipt) + "/assistant",
                 {
                   method: "POST",
-                  headers: { "Content-Type": "application/json" },
+                  headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/x-ndjson",
+                  },
                   body: JSON.stringify({
                     turn,
                     body,

@@ -1,5 +1,35 @@
 type Message = { kind: "AI" | "Visitor"; body: string };
 
+async function readAnswer(
+  response: Response,
+  onText: (delta: string) => void,
+): Promise<unknown> {
+  if (!response.headers.get("content-type")?.startsWith("application/x-ndjson"))
+    return response.json(); // Completed turns can be replayed as a single snapshot.
+  if (!response.body) throw Error("Missing response stream");
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) throw Error("Incomplete reply");
+      buffer += value;
+      let newline;
+      while ((newline = buffer.indexOf("\n")) !== -1) {
+        const event = JSON.parse(buffer.slice(0, newline));
+        buffer = buffer.slice(newline + 1);
+        if (event.type === "done") return event.messages;
+        if (event.type !== "delta" || typeof event.text !== "string")
+          throw Error("Interrupted reply");
+        onText(event.text);
+      }
+    }
+  } finally {
+    await reader.cancel();
+    reader.releaseLock();
+  }
+}
+
 export function assistantChat(
   main: HTMLElement,
   receipt: string,
@@ -8,6 +38,8 @@ export function assistantChat(
   finish: () => void,
 ) {
   let messages: Message[] = [];
+  let partial = "";
+  let liveText: HTMLParagraphElement | undefined;
   let pending: string | undefined = "";
   let busy = false,
     error = "",
@@ -25,11 +57,14 @@ export function assistantChat(
       text.textContent = body;
       article.append(by, text);
       log.append(article);
+      return text;
     };
     for (const m of messages) append(m.kind, m.body);
     if (pending) append("Visitor", pending);
+    liveText = partial.trim() ? append("AI", partial) : undefined;
+    if (liveText) liveText.dataset.streaming = "";
     const activity = main.querySelector<HTMLElement>(".ai-activity")!;
-    activity.hidden = !busy;
+    activity.hidden = !busy || !!liveText;
     if (busy) {
       activity.innerHTML = `<div><strong>Hintstitch AI</strong><p>${messages.length ? "Preparing a reply" : "Reviewing your feedback"}</p></div>
         <span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>`;
@@ -62,6 +97,7 @@ export function assistantChat(
     if (busy || pending === undefined) return;
     busy = true;
     error = "";
+    partial = "";
     render();
     try {
       const response = await send(Math.ceil(messages.length / 2), pending);
@@ -71,7 +107,17 @@ export function assistantChat(
         return;
       }
       if (!response.ok) throw Error();
-      const result: unknown = await response.json();
+      const result = await readAnswer(response, (delta) => {
+        partial += delta;
+        if (!liveText) {
+          if (partial.trim()) render();
+          return;
+        }
+        const log = liveText.closest("[role=log]")!;
+        const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 8;
+        liveText.append(delta);
+        if (atEnd) log.scrollTop = log.scrollHeight;
+      });
       if (
         !Array.isArray(result) ||
         !result.length ||
@@ -88,6 +134,7 @@ export function assistantChat(
     } catch {
       error = "Your feedback is saved. The AI could not reply. Try again.";
     }
+    partial = "";
     busy = false;
     render();
   }
