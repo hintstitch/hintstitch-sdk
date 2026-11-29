@@ -1,3 +1,4 @@
+import { annotationBlue } from "./page-tools.js";
 // Scoped to the widget's shadow root, including its non-modal drawing toolbar.
 export const widgetStyles = `
 :host {
@@ -72,7 +73,13 @@ p[role=alert] { color: #963d47; }
 img, canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 27dvh; margin: auto; border: 1px solid var(--line); border-radius: 6px; touch-action: none; cursor: crosshair; }
 .page-marks { pointer-events:none; position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; border-radius: 0; z-index: 2147483646; }
 .page-marks.drawing {pointer-events:auto;touch-action:none;cursor:crosshair;}
-.pin-editor {position:fixed;z-index:2147483646;box-sizing:border-box;width:min(260px,calc(100vw - 8px));background:white;color:var(--text);padding:8px 12px;border:1px solid var(--line);border-radius:10px;font:400 14px/1.4 system-ui;box-shadow:0 3px 16px #0002;}
+.comment-pin {position:fixed;z-index:2147483646;display:grid;place-items:center;width:24px;height:24px;padding:0;border:1px solid white;border-radius:50% 50% 50% 3px;background:${annotationBlue};color:white;font:500 12px system-ui;}
+.comment-pin:hover {background:${annotationBlue};box-shadow:0 0 0 2px #fff;}
+.comment-pin[hidden] {display:none;}
+.pin-editor {position:fixed;z-index:2147483646;display:flex;align-items:center;gap:8px;box-sizing:border-box;width:min(290px,calc(100vw - 8px));padding:6px 8px 6px 16px;border-radius:24px;background:#2c2c2e;color:white;font:400 14px/1.4 system-ui;box-shadow:0 2px 6px #0002;}
+.pin-editor input {flex:1;min-width:0;padding:3px;border:0;background:transparent;color:white;}
+.pin-editor input::placeholder {color:#bcbcc2;}
+.pin-editor button[type=submit] {flex:none;width:30px;height:30px;margin:0;padding:0;border:0;border-radius:50%;background:#56565a;color:white;}
 dialog:has(.metadata) {width:min(680px,calc(100vw - 24px));}
 .metadata {color:var(--secondary);overflow-wrap:anywhere;margin-bottom:12px;}
 .metadata ol {padding-left:22px;}
@@ -85,8 +92,8 @@ dialog.anchored { inset: auto var(--anchor-right) var(--anchor-bottom) auto; mar
 .bar button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 36px; min-height: 36px; padding: 6px 9px; font-size: 13px; font-weight: 400; color: #565963; border: 0; }
 .bar button[aria-pressed=true] { color: #4e466c; }
 .bar button[aria-pressed=true] span { display: inline; }
-.bar button[aria-label="Review issue"] {border-left:1px solid var(--line);border-radius:0;}
-.bar button[aria-label="Review issue"] span {display:inline;}
+.bar button[aria-label="Send"] {border-left:1px solid var(--line);border-radius:0;}
+.bar button[aria-label="Send"] span {display:inline;}
 @media(max-width:460px){.bar button[aria-pressed=true] span{display:none;}}
 .bar button:focus-visible { outline-offset: -2px; }
 .bar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }

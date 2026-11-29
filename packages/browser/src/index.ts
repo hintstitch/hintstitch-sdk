@@ -120,7 +120,7 @@ export function createFeedback({
     });
   function showToolbar() {
     if (!dialog.open || destroyed) return;
-    tools.show();
+    tools.show(!!frozen);
     dialog.close();
     stage = "toolbar";
     dialog.classList.add("bar");
@@ -156,7 +156,7 @@ export function createFeedback({
       ],
       ["Comment", "M3 4h18v12H9l-6 5z", () => tools.start("Comment")],
       [
-        "Review issue",
+        "Send",
         "M4 12h15m-6-6 6 6-6 6",
         async () => {
           if (frozen || captureRemoved) {
@@ -217,7 +217,7 @@ export function createFeedback({
               ? stage === "email"
                 ? "<label>Email address<input required type=email autocomplete=email></label>"
                 : "<fieldset class=otp><legend>Verification code</legend></fieldset>"
-              : '<h2>Review issue</h2><div class="metadata"></div><section></section><div class="tools"><button data-action=back type=button>Back to tools</button></div><label>General comment<textarea rows=3 maxlength=16384></textarea></label>'
+              : '<h2>Send</h2><div class="metadata"></div><section></section><div class="tools"><button data-action=back type=button>Back to tools</button></div><label>General comment<textarea rows=3 maxlength=16384></textarea></label>'
           }
       <p role=alert></p><button type=submit>${stage === "email" ? "Email me a code" : stage === "code" ? "Verify code" : frozen ? "Retry submission" : "Send feedback"}</button></form>`;
     if (stage === "receipt") {
