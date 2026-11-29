@@ -29,7 +29,7 @@ export function createFeedback({
   .bar header{display:none}.bar main{padding:5px}.bar [role=toolbar]{display:flex;gap:3px;align-items:center}
   .bar button{border:0;display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:6px 9px}
   .bar button:hover,.bar button:focus-visible{background:#efedff}.bar button span{display:none}
-  .bar button[aria-pressed=true] span,.bar button:focus-visible span,.bar button:hover span{display:inline}
+  .bar button[aria-pressed=true] span{display:inline}.bar button:focus-visible{outline:2px solid #6251d7;outline-offset:-2px}
   .bar svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   </style>
   <dialog aria-label="Hintstitch feedback"><header><strong>Hintstitch</strong><button aria-label="Close feedback">×</button></header><main></main></dialog>`;
