@@ -62,13 +62,59 @@ export function createFeedback({
     capturePath = "";
     previous = undefined;
   }
+  let releaseTrigger: (() => void) | undefined;
+  function anchorTo(trigger: HTMLElement) {
+    const style = trigger.style;
+    const visibility = style.getPropertyValue("visibility");
+    const priority = style.getPropertyPriority("visibility");
+    // Preserve the button's layout box as the anchor throughout the session.
+    style.setProperty("visibility", "hidden", "important");
+    const place = () => {
+      const anchor = trigger.getBoundingClientRect();
+      const width = document.documentElement.clientWidth;
+      const height = document.documentElement.clientHeight;
+      const bounds = dialog.getBoundingClientRect();
+      const right = Math.max(
+        0,
+        Math.min(width - anchor.right, width - bounds.width - 8),
+      );
+      const bottom = Math.max(
+        0,
+        Math.min(height - anchor.bottom, height - bounds.height - 8),
+      );
+      dialog.style.setProperty("--anchor-right", right + "px");
+      dialog.style.setProperty("--anchor-bottom", bottom + "px");
+    };
+    const observer = new ResizeObserver(place);
+    observer.observe(trigger);
+    observer.observe(dialog);
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    dialog.classList.add("anchored");
+    place();
+    releaseTrigger = () => {
+      observer.disconnect();
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+      dialog.classList.remove("anchored");
+      style.setProperty("visibility", visibility, priority);
+      if (trigger.isConnected && !destroyed)
+        trigger.focus({ preventScroll: true });
+    };
+  }
   function close() {
     generation++;
     leaveDrawing();
     selecting?.abort();
     selecting = undefined;
     dialog.close();
+    releaseTrigger?.();
+    releaseTrigger = undefined;
   }
+  dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    close();
+  });
   shadow.querySelector("header button")!.addEventListener("click", close);
   function message(text: string) {
     const p = main.querySelector("[role=alert]");
@@ -520,7 +566,7 @@ export function createFeedback({
       };
     };
   }
-  async function open() {
+  async function open(source?: HTMLElement | Event) {
     if (destroyed || dialog.open) return;
     if (stage === "receipt") {
       comment = "";
@@ -529,6 +575,8 @@ export function createFeedback({
       key = crypto.randomUUID();
       stage = "email";
     }
+    const trigger = source instanceof Event ? source.currentTarget : source;
+    if (trigger instanceof HTMLElement) anchorTo(trigger);
     dialog.classList.remove("bar");
     dialog.showModal();
     main.textContent = "Checking session…";

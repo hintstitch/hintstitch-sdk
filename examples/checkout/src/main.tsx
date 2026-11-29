@@ -29,7 +29,7 @@ function Checkout() {
           <b>$18.00</b>
         </aside>
       </main>
-      <button data-hintstitch-ignore="" onClick={() => void open()}>
+      <button data-hintstitch-ignore="" onClick={open}>
         Give feedback
       </button>
     </>

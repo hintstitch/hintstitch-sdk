@@ -10,7 +10,13 @@ export function useFeedback({ projectId, endpoint }: Options) {
     };
   }, [projectId, endpoint]);
   return {
-    open: useCallback(() => widget.current?.open(), []),
+    open: useCallback(
+      (trigger?: HTMLElement | { currentTarget: HTMLElement }) =>
+        widget.current?.open(
+          trigger instanceof HTMLElement ? trigger : trigger?.currentTarget,
+        ),
+      [],
+    ),
     close: useCallback(() => widget.current?.close(), []),
   };
 }

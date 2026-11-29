@@ -72,6 +72,7 @@ p[role=alert] { color: #963d47; }
 img, canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 27dvh; margin: auto; border: 1px solid var(--line); border-radius: 6px; touch-action: none; cursor: crosshair; }
 canvas.viewport-ink { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; border-radius: 0; z-index: 2147483646; }
 dialog.bar { inset: auto 0 max(16px, env(safe-area-inset-bottom)) 0; margin: 0 auto; width: max-content; max-width: calc(100vw - 16px); border-radius: 12px; z-index: 2147483647; }
+dialog.anchored { inset: auto var(--anchor-right) var(--anchor-bottom) auto; margin: 0; }
 .bar header, .bar button span { display: none; }
 .bar main { padding: 4px; }
 .bar [role=toolbar] { display: flex; align-items: center; gap: 2px; }
