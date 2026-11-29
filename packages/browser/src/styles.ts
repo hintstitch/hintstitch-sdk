@@ -57,6 +57,7 @@ button[type=submit]:hover { background: #474073; }
 button[aria-pressed=true] { background: #efedf5; color: #48416c; border-color: #c9c4dc; }
 .chat-history {position:relative;}
 .jump-latest {position:absolute;right:12px;bottom:8px;display:grid;place-items:center;width:32px;height:32px;padding:0;border:1px solid var(--line);border-radius:50%;background:white;color:${annotationBlue};font-size:19px;line-height:1;box-shadow:0 2px 6px #24203820;}
+.jump-latest[data-writing]::after {content:"";position:absolute;top:0;right:0;width:7px;height:7px;border-radius:50%;background:${annotationBlue};box-shadow:0 0 0 2px white;}
 .ai-chat [role=log] {max-height:38dvh;overflow:auto;}
 .ai-chat article {padding:8px 10px;margin:6px 0;background:#f5f4fa;border-radius:8px;}
 .ai-chat article strong {font-weight:550;}

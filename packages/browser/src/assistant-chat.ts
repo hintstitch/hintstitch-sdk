@@ -46,6 +46,18 @@ export function assistantChat(
     draft = "";
   let followLatest = true;
   let readingPosition = 0;
+  let writingBelow = false;
+  function showWritingBelow(show: boolean) {
+    writingBelow = show;
+    const jump = main.querySelector<HTMLButtonElement>(".jump-latest")!;
+    jump.toggleAttribute("data-writing", show);
+    if (show)
+      jump.setAttribute("aria-description", "Hintstitch AI is writing below");
+    else jump.removeAttribute("aria-description");
+    jump.title = show
+      ? "Hintstitch AI is writing below"
+      : "Jump to latest reply";
+  }
   function rememberPosition(log: HTMLElement) {
     if (!log.clientHeight) return;
     readingPosition = log.scrollTop;
@@ -106,6 +118,7 @@ export function assistantChat(
     const syncJump = () => {
       rememberPosition(log);
       jump.hidden = followLatest;
+      showWritingBelow(busy && !followLatest && writingBelow);
     };
     jump.onclick = () => {
       log.focus({ preventScroll: true });
@@ -132,13 +145,17 @@ export function assistantChat(
       const result = await readAnswer(response, (delta) => {
         partial += delta;
         if (!liveText) {
-          if (partial.trim()) render();
+          if (partial.trim()) {
+            render();
+            if (!followLatest) showWritingBelow(true);
+          }
           return;
         }
         const log = liveText.closest<HTMLElement>("[role=log]")!;
         rememberPosition(log);
         liveText.append(delta);
         if (followLatest) log.scrollTop = log.scrollHeight;
+        else if (!writingBelow && delta.trim()) showWritingBelow(true);
       });
       if (
         !Array.isArray(result) ||
