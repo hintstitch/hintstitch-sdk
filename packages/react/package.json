@@ -19,5 +19,16 @@
   },
   "peerDependencies": {
     "react": ">=18"
+  },
+  "description": "React adapter for Hintstitch visual feedback.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hintstitch/hintstitch-sdk.git",
+    "directory": "packages/react"
+  },
+  "homepage": "https://github.com/hintstitch/hintstitch-sdk#readme",
+  "publishConfig": {
+    "access": "public"
   }
 }

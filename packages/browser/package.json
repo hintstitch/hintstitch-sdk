@@ -16,5 +16,16 @@
   },
   "dependencies": {
     "html2canvas": "1.4.1"
+  },
+  "description": "TypeScript browser widget for Hintstitch visual feedback.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hintstitch/hintstitch-sdk.git",
+    "directory": "packages/browser"
+  },
+  "homepage": "https://github.com/hintstitch/hintstitch-sdk#readme",
+  "publishConfig": {
+    "access": "public"
   }
 }
