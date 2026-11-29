@@ -33,7 +33,8 @@ async function readAnswer(
 export function assistantChat(
   main: HTMLElement,
   receipt: string,
-  send: (turn: number, body: string) => Promise<Response>,
+  send: (turn: number, body: string, signal: AbortSignal) => Promise<Response>,
+  handoff: (turn: number, body: string) => Promise<Response>,
   verify: () => void,
   finish: () => void,
 ) {
@@ -44,6 +45,10 @@ export function assistantChat(
   let busy = false,
     error = "",
     draft = "";
+  let finalized = false;
+  let finalNote: string | undefined;
+  let handingOff = false;
+  let inference: AbortController | undefined;
   let followLatest = true;
   let readingPosition = 0;
   let unreadBelow = false;
@@ -51,12 +56,9 @@ export function assistantChat(
     unreadBelow = show;
     const jump = main.querySelector<HTMLButtonElement>(".jump-latest")!;
     jump.toggleAttribute("data-unread", show);
-    if (show)
-      jump.setAttribute("aria-description", "Unread reply text below");
+    if (show) jump.setAttribute("aria-description", "Unread reply text below");
     else jump.removeAttribute("aria-description");
-    jump.title = show
-      ? "Unread reply text below"
-      : "Jump to latest reply";
+    jump.title = show ? "Unread reply text below" : "Jump to latest reply";
   }
   function rememberPosition(log: HTMLElement) {
     if (!log.clientHeight) return;
@@ -65,10 +67,17 @@ export function assistantChat(
     followLatest = log.scrollHeight - log.clientHeight - readingPosition <= 1;
   }
   function render() {
+    if (finalized) {
+      main.innerHTML =
+        '<div class="ai-chat"><h2>Feedback handed to the team</h2><p>Your report and conversation are ready for the team. You can follow up through your private email link.</p><button type="button">New feedback</button><details class="ai-receipt"><summary>Receipt</summary><small></small></details></div>';
+      main.querySelector("button")!.onclick = finish;
+      main.querySelector("small")!.textContent = receipt;
+      return;
+    }
     const previous = main.querySelector<HTMLElement>("[role=log]");
     if (previous) rememberPosition(previous);
     main.innerHTML =
-      '<div class="ai-chat"><h2>Feedback received</h2><div class="chat-history"><div role="log" tabindex="0" aria-label="AI conversation"></div><button type="button" class="jump-latest" aria-label="Jump to latest reply" title="Jump to latest reply" hidden><span aria-hidden="true">↓</span></button></div><div role="status" class="ai-activity"></div><p role="alert"></p><form><label>Your reply<textarea rows="2" maxlength="4096" required></textarea></label><button type="submit">Reply to AI</button></form><button type="button" class="retry">Retry AI response</button><button type="button" class="another-code">New feedback</button><details class="ai-receipt"><summary>Receipt</summary><small></small></details></div>';
+      '<div class="ai-chat"><h2>Feedback received</h2><div class="chat-history"><div role="log" tabindex="0" aria-label="AI conversation"></div><button type="button" class="jump-latest" aria-label="Jump to latest reply" title="Jump to latest reply" hidden><span aria-hidden="true">↓</span></button></div><div role="status" class="ai-activity"></div><p role="alert"></p><form><label>Your reply<textarea rows="2" maxlength="4096" required></textarea></label><button type="submit">Reply to AI</button></form><button type="button" class="retry">Retry AI response</button><button type="button" class="handoff">Finish &amp; send to team</button><details class="ai-receipt"><summary>Receipt</summary><small></small></details></div>';
     main.querySelector("small")!.textContent = receipt;
     const log = main.querySelector<HTMLElement>("[role=log]")!;
     const append = (kind: string, body: string) => {
@@ -93,7 +102,8 @@ export function assistantChat(
     }
     main.querySelector("[role=alert]")!.textContent = error;
     const form = main.querySelector("form")!;
-    form.hidden = pending !== undefined || messages.length >= 47;
+    form.hidden =
+      finalNote !== undefined || pending !== undefined || messages.length >= 47;
     const field = form.querySelector("textarea")!;
     field.value = draft;
     field.oninput = () => {
@@ -108,11 +118,13 @@ export function assistantChat(
       }
     };
     const retry = main.querySelector<HTMLButtonElement>(".retry")!;
-    retry.hidden = !error;
+    retry.hidden = !error || finalNote !== undefined;
     retry.onclick = () => void request();
-    const next = main.querySelector<HTMLButtonElement>(".another-code")!;
-    next.onclick = finish;
-    next.hidden = busy;
+    const done = main.querySelector<HTMLButtonElement>(".handoff")!;
+    done.disabled = handingOff;
+    if (handingOff) done.textContent = "Sending to team…";
+    else if (finalNote !== undefined) done.textContent = "Retry handoff";
+    done.onclick = () => void finalize();
     log.scrollTop = followLatest ? log.scrollHeight : readingPosition;
     const jump = main.querySelector<HTMLButtonElement>(".jump-latest")!;
     const syncJump = () => {
@@ -128,14 +140,58 @@ export function assistantChat(
     log.onscroll = syncJump;
     syncJump();
   }
+  async function finalize() {
+    if (handingOff || finalized) return;
+    handingOff = true;
+    finalNote ??= pending || draft;
+    inference?.abort();
+    partial = "";
+    busy = false;
+    error = "";
+    render();
+    try {
+      const response = await handoff(Math.ceil(messages.length / 2), finalNote);
+      if (response.status === 401) {
+        verify();
+        return;
+      }
+      if (!response.ok) throw Error();
+      finalized = true;
+    } catch {
+      error =
+        "Your report is saved. The handoff could not be confirmed. Please retry.";
+    } finally {
+      handingOff = false;
+    }
+    render();
+  }
   async function request() {
+    if (finalNote !== undefined) {
+      await finalize();
+      return;
+    }
     if (busy || pending === undefined) return;
     busy = true;
     error = "";
     partial = "";
     render();
     try {
-      const response = await send(Math.ceil(messages.length / 2), pending);
+      inference = new AbortController();
+      const response = await send(
+        Math.ceil(messages.length / 2),
+        pending,
+        inference.signal,
+      );
+      if (finalNote !== undefined) return;
+      if (
+        response.status === 409 &&
+        (await response.json()).error === "feedback_finalized"
+      ) {
+        finalized = true;
+        busy = false;
+        render();
+        return;
+      }
       if (response.status === 401) {
         busy = false;
         verify();
@@ -143,6 +199,7 @@ export function assistantChat(
       }
       if (!response.ok) throw Error();
       const result = await readAnswer(response, (delta) => {
+        if (finalNote !== undefined) return;
         partial += delta;
         if (!liveText) {
           if (partial.trim()) {
@@ -168,9 +225,11 @@ export function assistantChat(
         )
       )
         throw Error();
+      if (finalNote !== undefined) return;
       messages = result;
       pending = undefined;
     } catch {
+      if (finalNote !== undefined) return;
       error = "Your feedback is saved. The AI could not reply. Try again.";
     }
     partial = "";

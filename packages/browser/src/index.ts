@@ -118,7 +118,9 @@ export function createFeedback({
     fetch(api + route, {
       ...init,
       credentials: "same-origin",
-      signal: abort.signal,
+      signal: init?.signal
+        ? AbortSignal.any([abort.signal, init.signal])
+        : abort.signal,
     });
   function showToolbar() {
     if (!dialog.open || destroyed) return;
@@ -344,7 +346,7 @@ export function createFeedback({
           chat = assistantChat(
             main,
             receipt,
-            (turn, body) =>
+            (turn, body, signal) =>
               fetchApi(
                 "/feedback/" + encodeURIComponent(receipt) + "/assistant",
                 {
@@ -353,11 +355,21 @@ export function createFeedback({
                     "Content-Type": "application/json",
                     Accept: "application/x-ndjson",
                   },
+                  signal,
                   body: JSON.stringify({
                     turn,
                     body,
                     locale: navigator.language,
                   }),
+                },
+              ),
+            (turn, body) =>
+              fetchApi(
+                "/feedback/" + encodeURIComponent(receipt) + "/handoff",
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ turn, body }),
                 },
               ),
             () => {

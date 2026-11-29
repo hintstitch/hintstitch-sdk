@@ -73,6 +73,8 @@ button[aria-pressed=true] { background: #efedf5; color: #48416c; border-color: #
 @media(prefers-reduced-motion:reduce) {.typing-dots i {animation:none;}}
 .ai-receipt {font-size:12px;color:var(--secondary);overflow-wrap:anywhere;}
 .ai-receipt summary {cursor:pointer;width:fit-content;}
+.ai-chat .handoff {display:block;width:100%;margin:10px 0;padding:8px 12px;color:white;background:${annotationBlue};border:0;}
+.ai-chat form button[type=submit] {background:white;color:var(--text);border:1px solid var(--line);}
 .ai-chat [hidden] {display:none;}
 .otp { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; min-width: 0; padding: 0; margin: 10px 0; border: 0; }
 .otp legend { margin-bottom: 7px; padding: 0; font-weight: 450; }
