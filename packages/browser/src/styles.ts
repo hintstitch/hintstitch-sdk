@@ -59,6 +59,17 @@ button[aria-pressed=true] { background: #efedf5; color: #48416c; border-color: #
 .ai-chat article {padding:8px 10px;margin:6px 0;background:#f5f4fa;border-radius:8px;}
 .ai-chat article strong {font-weight:550;}
 .ai-chat article p {white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 0;}
+.ai-activity {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 12px;padding:12px 14px;border-radius:12px 12px 12px 3px;background:#f3f2fb;}
+.ai-activity strong {font-size:13px;font-weight:550;color:${annotationBlue};}
+.ai-activity p {margin:2px 0 0;}
+.typing-dots {display:flex;gap:4px;align-items:center;}
+.typing-dots i {width:6px;height:6px;border-radius:50%;background:${annotationBlue};animation:typing 1.3s ease-in-out infinite;}
+.typing-dots i:nth-child(2) {animation-delay:.14s;}
+.typing-dots i:nth-child(3) {animation-delay:.28s;}
+@keyframes typing {0%,45%,100% {transform:translateY(0);opacity:.45;} 22% {transform:translateY(-4px);opacity:1;}}
+@media(prefers-reduced-motion:reduce) {.typing-dots i {animation:none;}}
+.ai-receipt {font-size:12px;color:var(--secondary);overflow-wrap:anywhere;}
+.ai-receipt summary {cursor:pointer;width:fit-content;}
 .ai-chat [hidden] {display:none;}
 .otp { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; min-width: 0; padding: 0; margin: 10px 0; border: 0; }
 .otp legend { margin-bottom: 7px; padding: 0; font-weight: 450; }

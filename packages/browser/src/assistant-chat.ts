@@ -14,8 +14,8 @@ export function assistantChat(
     draft = "";
   function render() {
     main.innerHTML =
-      '<div class="ai-chat"><h2>Feedback received</h2><div role="log" aria-label="AI conversation"></div><p role="status"></p><p role="alert"></p><form><label>Your reply<textarea rows="2" maxlength="4096" required></textarea></label><button type="submit">Reply to AI</button></form><button type="button" class="retry">Retry AI response</button><button type="button" class="another-code">New feedback</button><small></small></div>';
-    main.querySelector("small")!.textContent = "Receipt " + receipt;
+      '<div class="ai-chat"><h2>Feedback received</h2><div role="log" aria-label="AI conversation"></div><div role="status" class="ai-activity"></div><p role="alert"></p><form><label>Your reply<textarea rows="2" maxlength="4096" required></textarea></label><button type="submit">Reply to AI</button></form><button type="button" class="retry">Retry AI response</button><button type="button" class="another-code">New feedback</button><details class="ai-receipt"><summary>Receipt</summary><small></small></details></div>';
+    main.querySelector("small")!.textContent = receipt;
     const log = main.querySelector("[role=log]")!;
     const append = (kind: string, body: string) => {
       const article = document.createElement("article"),
@@ -28,11 +28,12 @@ export function assistantChat(
     };
     for (const m of messages) append(m.kind, m.body);
     if (pending) append("Visitor", pending);
-    main.querySelector("[role=status]")!.textContent = busy
-      ? messages.length
-        ? "Hintstitch AI is replying…"
-        : "Hintstitch AI is reviewing your feedback…"
-      : "";
+    const activity = main.querySelector<HTMLElement>(".ai-activity")!;
+    activity.hidden = !busy;
+    if (busy) {
+      activity.innerHTML = `<div><strong>Hintstitch AI</strong><p>${messages.length ? "Preparing a reply" : "Reviewing your feedback"}</p></div>
+        <span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>`;
+    }
     main.querySelector("[role=alert]")!.textContent = error;
     const form = main.querySelector("form")!;
     form.hidden = pending !== undefined || messages.length >= 47;
@@ -54,7 +55,7 @@ export function assistantChat(
     retry.onclick = () => void request();
     const next = main.querySelector<HTMLButtonElement>(".another-code")!;
     next.onclick = finish;
-    next.disabled = busy;
+    next.hidden = busy;
     log.scrollTop = log.scrollHeight;
   }
   async function request() {
