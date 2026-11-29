@@ -56,7 +56,7 @@ export function assistantChat(
     const previous = main.querySelector<HTMLElement>("[role=log]");
     if (previous) rememberPosition(previous);
     main.innerHTML =
-      '<div class="ai-chat"><h2>Feedback received</h2><div role="log" aria-label="AI conversation"></div><div role="status" class="ai-activity"></div><p role="alert"></p><form><label>Your reply<textarea rows="2" maxlength="4096" required></textarea></label><button type="submit">Reply to AI</button></form><button type="button" class="retry">Retry AI response</button><button type="button" class="another-code">New feedback</button><details class="ai-receipt"><summary>Receipt</summary><small></small></details></div>';
+      '<div class="ai-chat"><h2>Feedback received</h2><div class="chat-history"><div role="log" tabindex="0" aria-label="AI conversation"></div><button type="button" class="jump-latest" aria-label="Jump to latest reply" title="Jump to latest reply" hidden><span aria-hidden="true">↓</span></button></div><div role="status" class="ai-activity"></div><p role="alert"></p><form><label>Your reply<textarea rows="2" maxlength="4096" required></textarea></label><button type="submit">Reply to AI</button></form><button type="button" class="retry">Retry AI response</button><button type="button" class="another-code">New feedback</button><details class="ai-receipt"><summary>Receipt</summary><small></small></details></div>';
     main.querySelector("small")!.textContent = receipt;
     const log = main.querySelector<HTMLElement>("[role=log]")!;
     const append = (kind: string, body: string) => {
@@ -102,7 +102,18 @@ export function assistantChat(
     next.onclick = finish;
     next.hidden = busy;
     log.scrollTop = followLatest ? log.scrollHeight : readingPosition;
-    log.onscroll = () => rememberPosition(log);
+    const jump = main.querySelector<HTMLButtonElement>(".jump-latest")!;
+    const syncJump = () => {
+      rememberPosition(log);
+      jump.hidden = followLatest;
+    };
+    jump.onclick = () => {
+      log.focus({ preventScroll: true });
+      log.scrollTop = log.scrollHeight;
+      syncJump();
+    };
+    log.onscroll = syncJump;
+    syncJump();
   }
   async function request() {
     if (busy || pending === undefined) return;
