@@ -67,8 +67,13 @@ export async function captureViewport(
       }
     },
   });
+  // html2canvas leaves its viewport translation on the rendering context.
+  // Annotation coordinates are pixels in the completed image.
+  const ctx = canvas.getContext("2d")!;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  canvas.style.removeProperty("width");
+  canvas.style.removeProperty("height");
   if (selected) {
-    const ctx = canvas.getContext("2d")!;
     ctx.strokeStyle = "#f46921";
     ctx.lineWidth = 3;
     ctx.strokeRect(
