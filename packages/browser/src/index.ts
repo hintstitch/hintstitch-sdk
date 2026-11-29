@@ -173,7 +173,12 @@ export function createFeedback({
     for (const [label, path, action] of actions) {
       const button = document.createElement("button");
       button.type = "button";
-      button.title = label;
+      button.title =
+        label === "Send"
+          ? "Review your feedback and start a chat with Hintstitch AI"
+          : label;
+      if (label === "Send")
+        button.setAttribute("aria-description", button.title);
       button.setAttribute("aria-label", label);
       const isTool =
         label === "Select element" || label === "Draw" || label === "Comment";
@@ -214,8 +219,9 @@ export function createFeedback({
       main.innerHTML = `<form class="review">
         <div class="review-content"><h2>Send feedback</h2><div class="metadata"></div><section></section>
         <label>General comment<textarea rows=3 maxlength=16384></textarea></label></div>
-        <footer><p role=alert></p><div class="review-actions"><button data-action=back type=button>Back to tools</button>
-        <button type=submit>${frozen ? "Retry submission" : "Send feedback"}</button></div></footer></form>`;
+        <footer><p id="ai-reply-hint">After you send, Hintstitch AI will reply here and may ask a follow-up question.</p>
+        <p role=alert></p><div class="review-actions"><button data-action=back type=button>Back to tools</button>
+        <button type=submit aria-describedby="ai-reply-hint">${frozen ? "Retry submission" : "Send feedback"}</button></div></footer></form>`;
     } else if (stage === "receipt") {
       chat?.render();
       return;
