@@ -1,16 +1,19 @@
 # Hintstitch SDK
 
-A browser SDK for collecting visual feedback inside an existing web app. Visitors can point to an element, draw on the page or capture a short sequence, then review their report before sending it.
+A framework-independent feedback widget and React adapter for Hintstitch. Install the workspace with `npm ci` and build both packages and the checkout example with `npm run build`. The server repository's Compose stack consumes this checkout as a named build context.
 
-**Project stage:** design. Package directories describe the intended integration. No package has been released.
+```ts
+import { createFeedback } from "@hintstitch/browser";
 
-| Package | Purpose |
-| --- | --- |
-| [Browser](packages/browser/README.md) | Framework-independent widget, capture tools and HTTP client |
-| [React](packages/react/README.md) | React bindings for the browser widget |
+const widget = createFeedback({ projectId: "atlas", endpoint: "/feedback/v1" });
+button.addEventListener("click", widget.open);
+// During teardown:
+button.removeEventListener("click", widget.open);
+widget.destroy();
+```
 
-An integration supplies a project ID, endpoint and feedback button. The widget opens on demand. The browser package owns verification, capture, review and submission. See the [package decision](docs/adr/0001-browser-and-adapters.md) and [API compatibility policy](docs/api-compatibility.md).
+In React, call `useFeedback({projectId: "atlas"})` from `@hintstitch/react` and bind `open` to a button. The hook removes its widget and listeners on unmount. Configure the project origin and the same-origin HTTPS proxy in the server installation.
 
-## Contributing and license
+The visitor verifies an email address, selects an optional element, captures and annotates the viewport, reviews the final PNG and sends a comment. Inputs, editable areas, embedded frames and media surfaces are masked in the rendered copy. Mark additional sensitive content using `data-hintstitch-private`. The host application controls which ordinary page text is sensitive. Unsupported rendering and cross-origin resources can affect fidelity. The visitor can remove the entire image and submit text. Image and comment drafts are kept in memory until confirmation or widget destruction.
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before proposing a change. Report vulnerabilities through [SECURITY.md](SECURITY.md). The SDK is licensed under [Apache-2.0](LICENSE).
+The server owns the [HTTP contract](../hintstitch/api/openapi.yaml). SDK and server release versions are independent. License: Apache-2.0.
