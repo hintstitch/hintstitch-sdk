@@ -24,6 +24,14 @@
     const swatch = document.createElement("div");
     swatch.style.cssText = "width:24px;height:24px;background:rgb(0,255,0)";
     shadow.append(swatch);
+    for (const [tag, marker] of [["div", "private"], ["projected-content", "ignore"]]) {
+      const host = document.createElement(tag);
+      const slot = document.createElement("slot");
+      slot.setAttribute("data-hintstitch-" + marker, "");
+      host.attachShadow({ mode: "open" }).append(slot);
+      host.append("Private account details", swatch.cloneNode(true));
+      document.body.append(host);
+    }
     const canvas = await captureViewport();
     const pixels = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
     let green = 0;
