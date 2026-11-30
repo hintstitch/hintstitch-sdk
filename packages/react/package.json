@@ -20,7 +20,7 @@
   "peerDependencies": {
     "react": ">=18"
   },
-  "description": "React adapter for Hintstitch visual feedback.",
+  "description": "React adapter for the Hintstitch SDK. Send visual feedback to Hintstitch Server.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",

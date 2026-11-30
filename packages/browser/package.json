@@ -17,7 +17,7 @@
   "dependencies": {
     "html2canvas": "1.4.1"
   },
-  "description": "TypeScript browser widget for Hintstitch visual feedback.",
+  "description": "Browser widget for the Hintstitch SDK. Send annotated screenshots and comments to Hintstitch Server.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
