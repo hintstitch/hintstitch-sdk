@@ -6,6 +6,7 @@
     "examples/checkout"
   ],
   "scripts": {
+    "test": "node --test tests/browser.test.mjs",
     "build": "npm run build -w @hintstitch/browser && npm run build -w @hintstitch/react && npm run build -w checkout"
   },
   "devDependencies": {

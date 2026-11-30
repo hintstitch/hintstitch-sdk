@@ -20,10 +20,11 @@ export function createFeedback({
   const base = new URL(endpoint, location.href);
   if (base.origin !== location.origin)
     throw new Error("Use a same-origin feedback endpoint.");
-  const api =
-    base.pathname.replace(/\/$/, "") +
-    "/projects/" +
-    encodeURIComponent(projectId);
+  base.search = "";
+  base.hash = "";
+  base.pathname =
+    base.pathname.replace(/\/$/, "") + "/projects/" + encodeURIComponent(projectId);
+  const api = base.href;
   const host = document.createElement("div");
   host.setAttribute("data-hintstitch-widget", "");
   const shadow = host.attachShadow({ mode: "open" });
@@ -117,6 +118,7 @@ export function createFeedback({
   const fetchApi = (route: string, init?: RequestInit) =>
     fetch(api + route, {
       ...init,
+      mode: "same-origin",
       credentials: "same-origin",
       signal: init?.signal
         ? AbortSignal.any([abort.signal, init.signal])

@@ -1,0 +1,48 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; }
+  .swatch { display: block; width: 24px; height: 24px; background: rgb(0, 255, 0); }
+</style>
+<div class="swatch"></div>
+<private-light data-hintstitch-private><div class="swatch"></div></private-light>
+<private-shadow data-hintstitch-private></private-shadow>
+<output id="result">pending</output>
+<script type="module">
+  import { captureViewport } from "../packages/browser/src/capture.ts";
+  import { createFeedback } from "../packages/browser/src/index.ts";
+
+  const result = document.querySelector("#result");
+  try {
+    const shadow = document.querySelector("private-shadow").attachShadow({ mode: "open" });
+    const swatch = document.createElement("div");
+    swatch.style.cssText = "width:24px;height:24px;background:rgb(0,255,0)";
+    shadow.append(swatch);
+    const canvas = await captureViewport();
+    const pixels = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+    let green = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] === 0 && pixels[i + 1] === 255 && pixels[i + 2] === 0) green++;
+    }
+    if (green !== 24 * 24) throw Error("Expected exactly the public swatch, saw " + green + " green pixels");
+
+    const base = document.createElement("base");
+    base.href = "https://external.invalid/";
+    document.head.append(base);
+    let request;
+    window.fetch = async (input, init) => {
+      request = new Request(input, init);
+      return new Response(null, { status: 401 });
+    };
+    for (const path of ["/feedback/v1", "//alternate.invalid/feedback"]) {
+      const widget = createFeedback({ projectId: "demo", endpoint: location.origin + path });
+      await widget.open();
+      widget.destroy();
+      if (request.url !== location.origin + path + "/projects/demo/sessions" || request.mode !== "same-origin")
+        throw Error("Unexpected API destination or request mode");
+    }
+    result.textContent = "passed";
+  } catch (error) {
+    result.textContent = String(error);
+  }
+</script>

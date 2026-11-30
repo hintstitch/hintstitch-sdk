@@ -7,9 +7,7 @@ export async function captureViewport(): Promise<HTMLCanvasElement> {
   const width = innerWidth,
     height = innerHeight;
   const scale = Math.min(1, Math.sqrt(4_000_000 / (width * height)));
-  if (
-    document.body.closest("[data-hintstitch-private],[contenteditable=true]")
-  ) {
+  if (document.body.closest(sensitive)) {
     const masked = document.createElement("canvas");
     masked.width = Math.floor(width * scale);
     masked.height = Math.floor(height * scale);
@@ -33,7 +31,10 @@ export async function captureViewport(): Promise<HTMLCanvasElement> {
     allowTaint: false,
     useCORS: false,
     ignoreElements: (element) =>
-      element.matches("[data-hintstitch-widget],[data-hintstitch-ignore]"),
+      element.matches("[data-hintstitch-widget],[data-hintstitch-ignore]") ||
+      // html2canvas replaces custom-element hosts and drops their attributes.
+      // Exclude sensitive hosts before their light or shadow content is cloned.
+      (element.localName.includes("-") && element.matches(sensitive)),
     onclone(doc) {
       for (const element of doc.querySelectorAll(sensitive)) {
         const rect = element.getBoundingClientRect();

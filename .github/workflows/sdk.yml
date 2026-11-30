@@ -13,6 +13,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - run: npm test
       - name: Install tarballs into a separate React application
         run: |
           npm pack -w @hintstitch/browser -w @hintstitch/react --pack-destination "$RUNNER_TEMP"
