@@ -3,10 +3,16 @@
 <style>
   body { margin: 0; }
   .swatch { display: block; width: 24px; height: 24px; background: rgb(0, 255, 0); }
+  .menu-item { width: 12px; height: 12px; background: rgb(255, 0, 0); }
+  .menu-summary { width: 12px; height: 12px; background: rgb(0, 0, 255); display: block; }
 </style>
 <div class="swatch"></div>
 <private-light data-hintstitch-private><div class="swatch"></div></private-light>
 <private-shadow data-hintstitch-private></private-shadow>
+<details><summary class="menu-summary"></summary><div class="menu-item" style="position:absolute;left:160px;top:10px"></div></details>
+<details open><summary class="menu-summary"></summary><div class="menu-item"></div></details>
+<div class="menu-item" hidden></div>
+<div class="menu-item" style="display:none"></div>
 <output id="result">pending</output>
 <script type="module">
   import { captureViewport } from "../packages/browser/src/capture.ts";
@@ -21,10 +27,15 @@
     const canvas = await captureViewport();
     const pixels = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
     let green = 0;
+    let red = 0, blue = 0;
     for (let i = 0; i < pixels.length; i += 4) {
       if (pixels[i] === 0 && pixels[i + 1] === 255 && pixels[i + 2] === 0) green++;
+      if (pixels[i] === 255 && pixels[i + 1] === 0 && pixels[i + 2] === 0) red++;
+      if (pixels[i] === 0 && pixels[i + 1] === 0 && pixels[i + 2] === 255) blue++;
     }
     if (green !== 24 * 24) throw Error("Expected exactly the public swatch, saw " + green + " green pixels");
+    if (red !== 12 * 12 || blue !== 2 * 12 * 12)
+      throw Error("Expected both summaries and only the open menu item, saw " + blue + " blue and " + red + " red pixels");
 
     const base = document.createElement("base");
     base.href = "https://external.invalid/";
@@ -34,13 +45,33 @@
       request = new Request(input, init);
       return new Response(null, { status: 401 });
     };
-    for (const path of ["/feedback/v1", "//alternate.invalid/feedback"]) {
-      const widget = createFeedback({ projectId: "demo", endpoint: location.origin + path });
-      await widget.open();
-      widget.destroy();
-      if (request.url !== location.origin + path + "/projects/demo/sessions" || request.mode !== "same-origin")
-        throw Error("Unexpected API destination or request mode");
-    }
+    const serverUrl = "https://reports.example.net";
+    const widget = createFeedback({ projectId: "demo", serverUrl });
+    await widget.open();
+    widget.destroy();
+    if (request.url !== serverUrl + "/feedback/v1/projects/demo/sessions" ||
+        request.mode !== "cors" || request.credentials !== "omit" || request.redirect !== "error")
+      throw Error("Unexpected API destination or credential mode");
+    const email = "known@example.org";
+    const appToken = "test." + btoa(JSON.stringify({sub: email})) + ".test";
+    const identity = {email, getToken: async () => appToken};
+    const key = "hintstitch:visitor:" + serverUrl + "/feedback/v1/projects/demo";
+    sessionStorage.setItem(key, "previous-visitor");
+    window.fetch = async (input, init) => {
+      request = new Request(input, init);
+      return new Response(null, { status: 204 });
+    };
+    const signed = createFeedback({projectId:"demo", serverUrl, identity});
+    await signed.open();
+    const panel = document.querySelector("[data-hintstitch-widget]").shadowRoot;
+    if (!panel.querySelector('[role="toolbar"]') || request.headers.get("Authorization") !== "Bearer " + appToken || sessionStorage.getItem(key))
+      throw Error("Signed visitor did not go directly to the toolbar");
+    signed.close();
+    window.fetch = async () => new Response(null, {status: 401});
+    await signed.open();
+    if (!panel.textContent.includes("Could not confirm your app account") || panel.querySelector("input[type=email]"))
+      throw Error("Rejected app identity must stay in signed identity mode");
+    signed.destroy();
     result.textContent = "passed";
   } catch (error) {
     result.textContent = String(error);

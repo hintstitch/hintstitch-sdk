@@ -36,6 +36,17 @@ export async function captureViewport(): Promise<HTMLCanvasElement> {
       // Exclude sensitive hosts before their light or shadow content is cloned.
       (element.localName.includes("-") && element.matches(sensitive)),
     onclone(doc) {
+      // html2canvas can paint positioned descendants of a closed disclosure.
+      // Only its first direct summary is visible in the original page.
+      for (const details of doc.querySelectorAll("details:not([open])")) {
+        const summary = details.querySelector(":scope > summary");
+        for (const child of Array.from(details.childNodes)) {
+          if (child === summary) continue;
+          if (child.nodeType === Node.TEXT_NODE) child.remove();
+          else if (child.nodeType === Node.ELEMENT_NODE)
+            (child as HTMLElement).style.setProperty("display", "none", "important");
+        }
+      }
       for (const element of doc.querySelectorAll(sensitive)) {
         const rect = element.getBoundingClientRect();
         const mask = doc.createElement("span");

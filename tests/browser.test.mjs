@@ -7,7 +7,7 @@ import test from "node:test";
 import { promisify } from "node:util";
 import { createServer } from "vite";
 
-test("screenshot redaction and same-origin API requests", async () => {
+test("screenshot redaction and direct cross-origin API requests", async () => {
   const server = await createServer({ server: { host: "127.0.0.1", port: 0, hmr: false } });
   const profile = await mkdtemp(join(tmpdir(), "hintstitch-browser-"));
   try {

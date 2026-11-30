@@ -37,6 +37,7 @@ export function assistantChat(
   handoff: (turn: number, body: string) => Promise<Response>,
   verify: () => void,
   finish: () => void,
+  finalized = false,
 ) {
   let messages: Message[] = [];
   let partial = "";
@@ -45,7 +46,6 @@ export function assistantChat(
   let busy = false,
     error = "",
     draft = "";
-  let finalized = false;
   let finalNote: string | undefined;
   let handingOff = false;
   let inference: AbortController | undefined;
@@ -236,5 +236,5 @@ export function assistantChat(
     busy = false;
     render();
   }
-  return { render, request };
+  return { render, request, finalize };
 }

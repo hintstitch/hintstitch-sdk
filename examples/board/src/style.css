@@ -1,0 +1,46 @@
+:root {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #151515;
+  background: white;
+}
+body { margin: 0; }
+main {
+  min-height: 100svh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 76px 16px;
+}
+.hand { width: clamp(124px, 13vw, 195px); height: auto; transform-origin: 50% 85%; }
+.waving { animation: wave 650ms ease-in-out; }
+@keyframes wave {
+  20%, 60% { transform: rotate(14deg); }
+  40%, 80% { transform: rotate(-10deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .waving { animation-name: acknowledge; }
+  @keyframes acknowledge { 50% { opacity: .55; } }
+}
+h1 { margin: 16px 0 18px; font-size: clamp(36px, 3.5vw, 56px); font-weight: 450; letter-spacing: -.045em; }
+button { cursor: pointer; font: inherit; }
+button:focus-visible { outline: 3px solid #235df5; outline-offset: 4px; }
+.wave { color: #154cd0; border: 1px solid #8eb3fb; border-radius: 10px; background: white; padding: 10px 21px; font-size: 18px; }
+.wave:hover { background: #f4f8ff; }
+.feedback {
+  position: fixed;
+  right: max(22px, env(safe-area-inset-right));
+  bottom: max(22px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 99px;
+  background: #262626;
+  color: white;
+  font-weight: 550;
+}
+.feedback:hover { background: #111; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

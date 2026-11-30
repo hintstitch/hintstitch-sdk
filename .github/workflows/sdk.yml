@@ -14,14 +14,4 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
-      - name: Install tarballs into a separate React application
-        run: |
-          npm pack -w @hintstitch/browser -w @hintstitch/react --pack-destination "$RUNNER_TEMP"
-          cd "$RUNNER_TEMP"
-          mkdir consumer
-          cd consumer
-          npm init -y
-          npm install ../hintstitch-browser-*.tgz ../hintstitch-react-*.tgz react@19 @types/react@19 typescript@5.9
-          echo 'import { useFeedback } from "@hintstitch/react"; export const useWidget = () => useFeedback({projectId:"demo"});' > index.ts
-          npx tsc --noEmit --strict --moduleResolution bundler --module esnext --target es2022 index.ts
-          node --input-type=module -e 'import { useFeedback } from "@hintstitch/react"; if(typeof useFeedback !== "function") process.exit(1)'
+      - run: npm run test:install

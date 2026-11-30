@@ -3,11 +3,12 @@
   "private": true,
   "workspaces": [
     "packages/*",
-    "examples/checkout"
+    "examples/board"
   ],
   "scripts": {
     "test": "node --test tests/browser.test.mjs",
-    "build": "npm run build -w @hintstitch/browser && npm run build -w @hintstitch/react && npm run build -w checkout"
+    "build": "npm run build -w @hintstitch/browser && npm run build -w @hintstitch/react && npm run build -w board",
+    "test:install": "node --test tests/install.test.mjs"
   },
   "devDependencies": {
     "typescript": "~5.9.3",

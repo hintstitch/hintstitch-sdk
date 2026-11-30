@@ -4,7 +4,14 @@ import { widgetStyles } from "./styles.js";
 import { mountVerificationCode } from "./verification-code.js";
 import { captureViewport, encode } from "./capture.js";
 
-export type Options = { projectId: string; endpoint?: string };
+type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+export type AppContext = { [key: string]: JsonValue };
+export type Options = {
+  projectId: string;
+  serverUrl: string;
+  identity?: { email: string; getToken: () => Promise<string> };
+  context?: () => AppContext | undefined;
+};
 type Stage = "email" | "code" | "toolbar" | "review" | "receipt";
 type Draft = {
   comment: string;
@@ -13,18 +20,26 @@ type Draft = {
   metadata: string;
   key: string;
 };
-export function createFeedback({
-  projectId,
-  endpoint = "/feedback/v1",
-}: Options) {
-  const base = new URL(endpoint, location.href);
-  if (base.origin !== location.origin)
-    throw new Error("Use a same-origin feedback endpoint.");
-  base.search = "";
-  base.hash = "";
-  base.pathname =
-    base.pathname.replace(/\/$/, "") + "/projects/" + encodeURIComponent(projectId);
-  const api = base.href;
+export function createFeedback({ projectId, serverUrl, context: readAppContext, identity }: Options) {
+  const server = new URL(serverUrl);
+  const localHttp = server.protocol === "http:" &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(server.hostname);
+  if ((!localHttp && server.protocol !== "https:") || server.href !== server.origin + "/")
+    throw Error("serverUrl must be an HTTPS origin or a local HTTP loopback origin.");
+  const api = server.origin + "/feedback/v1/projects/" + encodeURIComponent(projectId);
+  const storageKey = "hintstitch:visitor:" + api;
+  let sessionToken: string | null = null;
+  try {
+    if (identity) sessionStorage.removeItem(storageKey);
+    else sessionToken = sessionStorage.getItem(storageKey);
+  } catch { /* Storage may be disabled. Keep the session in memory. */ }
+  function setSession(token: string | null) {
+    sessionToken = token;
+    try {
+      if (token) sessionStorage.setItem(storageKey, token);
+      else sessionStorage.removeItem(storageKey);
+    } catch { /* In-memory sessions still work for this page. */ }
+  }
   const host = document.createElement("div");
   host.setAttribute("data-hintstitch-widget", "");
   const shadow = host.attachShadow({ mode: "open" });
@@ -49,8 +64,9 @@ export function createFeedback({
     captureRemoved = false;
     draw();
   });
-  let context: ReturnType<typeof tools.snapshot>["metadata"] | undefined;
+  let context: (ReturnType<typeof tools.snapshot>["metadata"] & { app?: AppContext }) | undefined;
   let chat: ReturnType<typeof assistantChat> | undefined;
+  let aiEnabled = false;
   let capturePath = "";
   let captureRemoved = false;
   let generation = 0;
@@ -115,15 +131,35 @@ export function createFeedback({
     const p = main.querySelector("[role=alert]");
     if (p) p.textContent = text;
   }
-  const fetchApi = (route: string, init?: RequestInit) =>
-    fetch(api + route, {
-      ...init,
-      mode: "same-origin",
-      credentials: "same-origin",
+  async function fetchApi(route: string, init?: RequestInit) {
+    const headers = new Headers(init?.headers);
+    let token = sessionToken;
+    if (identity) {
+      try {
+        token = await identity.getToken();
+        const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+        const claims = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(payload), c => c.charCodeAt(0))));
+        if (claims.sub !== identity.email) throw Error();
+      } catch {
+        throw Error("Could not confirm your app account. Please retry.");
+      }
+    }
+    if (token) headers.set("Authorization", "Bearer " + token);
+    const response = await fetch(api + route, {
+      ...init, headers,
+      mode: "cors",
+      credentials: "omit",
+      redirect: "error",
       signal: init?.signal
         ? AbortSignal.any([abort.signal, init.signal])
         : abort.signal,
     });
+    if (response.status === 401) {
+      if (identity) throw Error("Could not confirm your app account. Please retry.");
+      if (sessionToken === token) setSession(null);
+    }
+    return response;
+  }
   function showToolbar() {
     if (!dialog.open || destroyed) return;
     tools.show(!!frozen);
@@ -162,7 +198,7 @@ export function createFeedback({
       ],
       ["Comment", "M3 4h18v12H9l-6 5z", () => tools.start("Comment")],
       [
-        "Send & chat with AI",
+        aiEnabled ? "Send & chat with AI" : "Review feedback",
         "M4 12h15m-6-6 6 6-6 6",
         async () => {
           if (frozen || captureRemoved) {
@@ -223,9 +259,9 @@ export function createFeedback({
       main.innerHTML = `<form class="review">
         <div class="review-content"><h2>Send feedback</h2><div class="metadata"></div><section></section>
         <label>General comment<textarea rows=3 maxlength=16384></textarea></label></div>
-        <footer><p id="ai-reply-hint">After you send, Hintstitch AI will reply here and may ask a follow-up question.</p>
+        <footer><p id="ai-reply-hint">${aiEnabled ? "Your comment, annotations and any screenshot will be shared with the configured AI service for follow-up questions." : "Your feedback will go directly to the team."}</p>
         <p role=alert></p><div class="review-actions"><button data-action=back type=button>Back to tools</button>
-        <button type=submit aria-describedby="ai-reply-hint">${frozen ? "Retry submission" : "Send feedback"}</button></div></footer></form>`;
+        <button type=submit aria-describedby="ai-reply-hint">${frozen ? "Retry submission" : aiEnabled ? "Send feedback" : "Send to team"}</button></div></footer></form>`;
     } else if (stage === "receipt") {
       chat?.render();
       return;
@@ -278,6 +314,15 @@ export function createFeedback({
           list.append(row);
         }
         metadata.append(list);
+      }
+      if (context?.app) {
+        const details = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = "App context";
+        const values = document.createElement("pre");
+        values.textContent = JSON.stringify(context.app, null, 2);
+        details.append(summary, values);
+        metadata.append(details);
       }
       if (url) {
         const section = form.querySelector("section")!;
@@ -341,7 +386,8 @@ export function createFeedback({
               "Submission could not be confirmed. Retry to use the same draft.",
             );
           }
-          receipt = (await response.json()).feedbackId;
+          const accepted = await response.json();
+          receipt = accepted.feedbackId;
           stage = "receipt";
           clearImage();
           frozen = undefined;
@@ -388,8 +434,14 @@ export function createFeedback({
               key = crypto.randomUUID();
               showToolbar();
             },
+            accepted.finalized === true,
           );
-          void chat.request();
+          if (!accepted.finalized) {
+            // Honor the direct handoff shown in the preview even if the server
+            // enabled AI after this visitor opened the widget.
+            if (aiEnabled) void chat.request();
+            else void chat.finalize();
+          }
         } else {
           const input = readCode
             ? readCode()
@@ -417,6 +469,11 @@ export function createFeedback({
             challenge = (await response.json()).challengeId;
             stage = "code";
           } else {
+            const { accessToken } = await response.json();
+            if (typeof accessToken !== "string" || !accessToken)
+              throw Error("Verification did not establish a session.");
+            setSession(accessToken);
+            aiEnabled = response.headers.get("Hintstitch-AI-Enabled") !== "false";
             busy = false;
             if (chat) {
               stage = "receipt";
@@ -446,7 +503,19 @@ export function createFeedback({
     busy = true;
     draw();
     clearImage();
-    let error = "";
+    const warnings: string[] = [];
+    try {
+      const app = readAppContext?.();
+      if (app !== undefined) {
+        const metadata = JSON.stringify({ ...snapshot.metadata, app });
+        if (new TextEncoder().encode(metadata).length > 512 * 1024) throw Error();
+        const copy = JSON.parse(metadata).app;
+        if (!copy || typeof copy !== "object" || Array.isArray(copy)) throw Error();
+        context.app = copy;
+      }
+    } catch {
+      warnings.push("App context unavailable. You can still send feedback.");
+    }
     try {
       const canvas = await captureViewport();
       snapshot.paint(canvas);
@@ -456,12 +525,12 @@ export function createFeedback({
       image = blob;
       url = URL.createObjectURL(blob);
     } catch {
-      error = "Capture unavailable. You can still send a text report.";
+      warnings.push("Capture unavailable. You can still send a text report.");
     } finally {
       busy = false;
       if (!destroyed && current === generation && dialog.open) {
         showReview();
-        message(error);
+        message(warnings.join(" "));
       }
     }
   }
@@ -480,6 +549,7 @@ export function createFeedback({
       const response = await fetchApi("/sessions");
       if (!response.ok && response.status !== 401) throw Error();
       if (response.ok) {
+        aiEnabled = response.headers.get("Hintstitch-AI-Enabled") !== "false";
         if (chat) {
           stage = "receipt";
           void chat.request();
@@ -492,7 +562,8 @@ export function createFeedback({
       draw();
     } catch {
       main.textContent =
-        "Could not check your session. Close and reopen to retry.";
+        identity ? "Could not confirm your app account. Close and reopen to retry."
+          : "Could not check your session. Close and reopen to retry.";
     }
   }
   function destroy() {
