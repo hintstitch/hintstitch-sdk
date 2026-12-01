@@ -11,6 +11,16 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Check shared SDK version
+        run: |
+          node --input-type=commonjs <<'JS'
+          const assert = require('node:assert/strict');
+          const version = require('./.release-please-manifest.json')['.'];
+          for (const name of ['browser', 'react']) {
+            const pkg = require(`./packages/${name}/package.json`);
+            assert.equal(pkg.version, version, `${pkg.name} must use SDK version ${version}`);
+          }
+          JS
       - run: npm ci
       - run: npm run build
       - run: npm test

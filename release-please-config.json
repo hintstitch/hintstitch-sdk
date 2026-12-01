@@ -1,0 +1,55 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/v17.6.0/schemas/config.json",
+  "bootstrap-sha": "3a53c1c999c8495061e43301a2dd7bbdc1b2b18f",
+  "always-update": true,
+  "separate-pull-requests": false,
+  "include-component-in-tag": false,
+  "packages": {
+    ".": {
+      "release-type": "simple",
+      "package-name": "Hintstitch SDK",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "packages/browser/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "packages/react/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "json",
+          "path": "packages/react/package.json",
+          "jsonpath": "$.dependencies['@hintstitch/browser']"
+        },
+        {
+          "type": "json",
+          "path": "examples/board/package.json",
+          "jsonpath": "$.dependencies['@hintstitch/react']"
+        },
+        {
+          "type": "json",
+          "path": "package-lock.json",
+          "jsonpath": "$.packages['packages/browser'].version"
+        },
+        {
+          "type": "json",
+          "path": "package-lock.json",
+          "jsonpath": "$.packages['packages/react'].version"
+        },
+        {
+          "type": "json",
+          "path": "package-lock.json",
+          "jsonpath": "$.packages['packages/react'].dependencies['@hintstitch/browser']"
+        },
+        {
+          "type": "json",
+          "path": "package-lock.json",
+          "jsonpath": "$.packages['examples/board'].dependencies['@hintstitch/react']"
+        }
+      ]
+    }
+  }
+}

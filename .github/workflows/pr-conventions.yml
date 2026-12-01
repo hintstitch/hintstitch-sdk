@@ -42,7 +42,17 @@ jobs:
         shell: bash
         env:
           BRANCH_NAME: ${{ github.head_ref }}
+          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPOSITORY: ${{ github.repository }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
+          # Release Please owns this same-repository branch.
+          if [[ "$BRANCH_NAME" == release-please--branches--main &&
+                "$HEAD_REPOSITORY" == "$BASE_REPOSITORY" &&
+                "$PR_AUTHOR" == 'github-actions[bot]' ]]; then
+            exit 0
+          fi
+
           pattern='^(feat|fix|chore|docs|ci|refactor|perf|test|build|style|revert)/[a-z0-9]+(-[a-z0-9]+)*$'
           if [[ ! "$BRANCH_NAME" =~ $pattern ]]; then
             echo "::error::Use an allowed type and a lowercase kebab-case description, for example fix/navigation-bar-overlap."
