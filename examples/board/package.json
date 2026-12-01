@@ -6,7 +6,7 @@
     "build": "tsc --noEmit -p tsconfig.json && vite build"
   },
   "dependencies": {
-    "@hintstitch/react": "0.1.0",
+    "@hintstitch/react": "0.2.0",
     "lucide-react": "^1.84.0",
     "react": "^19",
     "react-dom": "^19"

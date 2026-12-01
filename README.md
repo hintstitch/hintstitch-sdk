@@ -10,7 +10,7 @@ In your React app:
 npm install @hintstitch/react
 ```
 
-The adapter installs the browser widget automatically. Follow the [server-to-coding-agent quickstart](https://github.com/hintstitch/hintstitch#quickstart-from-a-react-app-to-a-fix) to start the local server and read your first report in Codex or Claude Code. Public npm currently serves the earlier 0.1.0 API. See [local package instructions](https://github.com/hintstitch/hintstitch/blob/main/docs/react.md#test-an-unpublished-sdk-build) to use this checkout today.
+The adapter installs the browser widget automatically. Follow the [server-to-coding-agent quickstart](https://github.com/hintstitch/hintstitch#quickstart-from-a-react-app-to-a-fix) to start the local server and read your first report in Codex or Claude Code. Use SDK 0.2.0 with Server 0.2.0. If your registry still serves 0.1.0, install both archives from the [SDK 0.2.0 release](https://github.com/hintstitch/hintstitch-sdk/releases/tag/v0.2.0).
 
 Add the launcher to a client component. Replace `atlas` with the project ID from Hintstitch Server.
 
