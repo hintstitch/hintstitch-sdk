@@ -8,6 +8,7 @@ type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string
 export type AppContext = { [key: string]: JsonValue };
 export type Options = {
   projectId: string;
+  buildId?: string;
   serverUrl: string;
   identity?: { email: string; getToken: () => Promise<string> };
   context?: () => AppContext | undefined;
@@ -20,7 +21,7 @@ type Draft = {
   metadata: string;
   key: string;
 };
-export function createFeedback({ projectId, serverUrl, context: readAppContext, identity }: Options) {
+export function createFeedback({ projectId, buildId, serverUrl, context: readAppContext, identity }: Options) {
   const server = new URL(serverUrl);
   const localHttp = server.protocol === "http:" &&
     ["localhost", "127.0.0.1", "[::1]"].includes(server.hostname);
@@ -362,6 +363,7 @@ export function createFeedback({ projectId, serverUrl, context: readAppContext, 
           const body = new FormData();
           body.set("comment", frozen.comment);
           body.set("path", frozen.path);
+          if (buildId) body.set("buildId", buildId);
           body.set("context", frozen.metadata);
           if (frozen.image)
             body.set("screenshot", frozen.image, "viewport.png");

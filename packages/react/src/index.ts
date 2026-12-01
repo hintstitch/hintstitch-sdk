@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
 import { createFeedback, type Options } from "@hintstitch/browser";
-export function useFeedback({ projectId, serverUrl, context, identity }: Options) {
+export function useFeedback({ projectId, buildId, serverUrl, context, identity }: Options) {
   const providers = useRef({ context, identity });
   useLayoutEffect(() => {
     providers.current = { context, identity };
@@ -11,6 +11,7 @@ export function useFeedback({ projectId, serverUrl, context, identity }: Options
   useLayoutEffect(() => {
     widget.current = createFeedback({
       projectId,
+      buildId,
       serverUrl,
       context: () => providers.current.context?.(),
       identity: email === undefined ? undefined : {
@@ -22,7 +23,7 @@ export function useFeedback({ projectId, serverUrl, context, identity }: Options
       widget.current?.destroy();
       widget.current = null;
     };
-  }, [projectId, serverUrl, email]);
+  }, [projectId, buildId, serverUrl, email]);
   return {
     open: useCallback(
       (trigger?: HTMLElement | { currentTarget: HTMLElement }) =>
