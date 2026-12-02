@@ -65,3 +65,8 @@ Return a JSON object with the fields you intend to share, or `undefined` to omit
 ## Signed-in visitors
 
 Pass `identity: { email, getToken }` to `useFeedback` or `createFeedback` to open the toolbar using your app’s existing sign-in. Your backend issues a short-lived signed JWT for the current visitor. Omit `identity` for visitors using email verification. [Backend and SDK setup](https://github.com/hintstitch/hintstitch/blob/main/docs/visitor-identity.md).
+
+
+### Identify the running deployment
+
+With a server that supports CI build uploads, pass the immutable identifier embedded in the frontend bundle as `buildId` to `createFeedback` or `useFeedback`. For Vite, use `buildId: import.meta.env.VITE_HINTSTITCH_BUILD_ID` and set that variable during the build. Configure CI to publish the same ID and exact Git commit to the feedback project before deployment. An old open tab continues to submit its original ID. Omit the option for older servers. The CI upload token belongs only in the deployment job.

@@ -8,6 +8,7 @@ import "./style.css";
 function HelloHintstitch() {
   const [waves, setWaves] = useState(0);
   const { open } = useFeedback({
+    buildId: import.meta.env.VITE_HINTSTITCH_BUILD_ID,
     context: () => ({ waves }),
     projectId: "atlas",
     serverUrl: import.meta.env.VITE_HINTSTITCH_SERVER_URL || "http://localhost:8080",

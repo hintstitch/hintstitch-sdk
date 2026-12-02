@@ -80,6 +80,33 @@
     if (!panel.textContent.includes("Could not confirm your app account") || panel.querySelector("input[type=email]"))
       throw Error("Rejected app identity must stay in signed identity mode");
     signed.destroy();
+    base.remove();
+    // Exercise text-only submissions independently of screenshot encoding.
+    HTMLCanvasElement.prototype.toBlob = callback => callback(null);
+    for (const buildId of ["build-a", "build-b"]) {
+      let submitted;
+      window.fetch = async (input, init) => {
+        if (String(input).endsWith("/feedback")) {
+          submitted = init.body.get("buildId");
+          return Response.json({ feedbackId: "test-report", finalized: true });
+        }
+        return new Response(null, {status: 204, headers: {"Hintstitch-AI-Enabled": "false"}});
+      };
+      const built = createFeedback({ projectId: "demo", serverUrl, identity, buildId });
+      await built.open();
+      const root = document.querySelector("[data-hintstitch-widget]").shadowRoot;
+      root.querySelector('[aria-label="Review feedback"],[aria-label="Send & chat with AI"]').click();
+      for (let i = 0; i < 100 && !root.querySelector("textarea"); i++)
+        await new Promise(resolve => setTimeout(resolve, 10));
+      const field = root.querySelector("textarea");
+      field.value = "Check this build.";
+      field.dispatchEvent(new Event("input"));
+      root.querySelector("form").requestSubmit();
+      for (let i = 0; i < 100 && !submitted; i++)
+        await new Promise(resolve => setTimeout(resolve, 10));
+      if (submitted !== buildId) throw Error("Feedback lost its build identifier");
+      built.destroy();
+    }
     result.textContent = "passed";
   } catch (error) {
     result.textContent = String(error);
