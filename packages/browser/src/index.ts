@@ -68,6 +68,11 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
   let context: (ReturnType<typeof tools.snapshot>["metadata"] & { app?: AppContext }) | undefined;
   let chat: ReturnType<typeof assistantChat> | undefined;
   let aiEnabled = false;
+  let supportsAnnotationGeometry = false;
+  function readCapabilities(response: Response) {
+    aiEnabled = response.headers.get("Hintstitch-AI-Enabled") !== "false";
+    supportsAnnotationGeometry = response.headers.get("Hintstitch-Annotation-Version") === "1";
+  }
   let capturePath = "";
   let captureRemoved = false;
   let generation = 0;
@@ -198,6 +203,8 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
         () => tools.start("Draw"),
       ],
       ["Comment", "M3 4h18v12H9l-6 5z", () => tools.start("Comment")],
+      ["Move drawing", "M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3", () => tools.start("Move drawing")],
+      ["Remove annotation", "M3 6h18 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7", () => tools.start("Remove annotation")],
       [
         aiEnabled ? "Send & chat with AI" : "Review feedback",
         "M4 12h15m-6-6 6 6-6 6",
@@ -222,7 +229,7 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
         button.setAttribute("aria-description", button.title);
       button.setAttribute("aria-label", label);
       const isTool =
-        label === "Select element" || label === "Draw" || label === "Comment";
+        label === "Select element" || label === "Draw" || label === "Comment" || label === "Move drawing" || label === "Remove annotation";
       if (isTool)
         button.setAttribute("aria-pressed", String(tools.mode === label));
       button.disabled = busy || (!!frozen && isTool);
@@ -357,7 +364,10 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
             comment,
             path: capturePath || location.pathname,
             image,
-            metadata: JSON.stringify(context),
+            metadata: JSON.stringify(context && !supportsAnnotationGeometry ? {
+              ...context,
+              elements: context.elements.map(({ tag, note, bounds }) => ({ tag, note, bounds })),
+            } : context),
             key,
           };
           const body = new FormData();
@@ -475,7 +485,7 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
             if (typeof accessToken !== "string" || !accessToken)
               throw Error("Verification did not establish a session.");
             setSession(accessToken);
-            aiEnabled = response.headers.get("Hintstitch-AI-Enabled") !== "false";
+            readCapabilities(response);
             busy = false;
             if (chat) {
               stage = "receipt";
@@ -551,7 +561,7 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
       const response = await fetchApi("/sessions");
       if (!response.ok && response.status !== 401) throw Error();
       if (response.ok) {
-        aiEnabled = response.headers.get("Hintstitch-AI-Enabled") !== "false";
+        readCapabilities(response);
         if (chat) {
           stage = "receipt";
           void chat.request();

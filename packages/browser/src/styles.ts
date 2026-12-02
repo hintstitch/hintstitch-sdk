@@ -93,8 +93,18 @@ section:empty, p:empty { display: none; }
 p[role=alert] { color: #963d47; }
 img, canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 27dvh; margin: auto; border: 1px solid var(--line); border-radius: 6px; touch-action: none; cursor: crosshair; }
 .page-marks { pointer-events:none; position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; border-radius: 0; z-index: 2147483646; }
+.page-marks.moving polyline {pointer-events:stroke;touch-action:none;cursor:inherit;}
+.page-marks.moving ~ .drawing-pin {pointer-events:none;}
+.page-marks.removing {pointer-events:auto;}
+.page-marks.removing polyline, .page-marks.removing rect {pointer-events:stroke;cursor:inherit;}
 .page-marks.drawing {pointer-events:auto;touch-action:none;cursor:crosshair;}
 .comment-pin {position:fixed;z-index:2147483646;display:grid;place-items:center;width:24px;height:24px;padding:0;border:1px solid white;border-radius:50% 50% 50% 3px;background:${annotationBlue};color:white;font:500 12px system-ui;}
+.comment-pin[data-note]:not([data-note=""])::after {content:attr(data-note);position:absolute;left:calc(100% + 4px);top:0;width:max-content;max-width:min(240px,calc(50vw - 32px));padding:4px 8px;border-radius:6px;background:white;color:#25233a;box-shadow:0 1px 5px #0003;text-align:left;overflow-wrap:anywhere;white-space:normal;}
+.comment-pin.note-left[data-note]:not([data-note=""])::after {left:auto;right:calc(100% + 4px);}
+.comment-pin.drawing-pin {transform:translateY(-100%);border-bottom-left-radius:0;}
+.comment-pin.drawing-pin.tip-at-top {transform:none;border-radius:0 50% 50% 50%;}
+.comment-pin.pin-preview {pointer-events:none;opacity:.85;outline:2px dashed white;}
+.stroke-preview {filter:drop-shadow(0 0 2px white) drop-shadow(0 0 3px ${annotationBlue});}
 .comment-pin:hover {background:${annotationBlue};box-shadow:0 0 0 2px #fff;}
 .comment-pin[hidden] {display:none;}
 .pin-editor {position:fixed;z-index:2147483646;display:flex;align-items:center;gap:8px;box-sizing:border-box;width:min(290px,calc(100vw - 8px));padding:6px 8px 6px 16px;border-radius:24px;background:#2c2c2e;color:white;font:400 14px/1.4 system-ui;box-shadow:0 2px 6px #0002;}
