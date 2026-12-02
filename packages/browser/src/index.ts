@@ -198,6 +198,8 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
         () => tools.start("Draw"),
       ],
       ["Comment", "M3 4h18v12H9l-6 5z", () => tools.start("Comment")],
+      ["Move drawing", "M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3", () => tools.start("Move drawing")],
+      ["Remove annotation", "M3 6h18 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7", () => tools.start("Remove annotation")],
       [
         aiEnabled ? "Send & chat with AI" : "Review feedback",
         "M4 12h15m-6-6 6 6-6 6",
@@ -222,7 +224,7 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
         button.setAttribute("aria-description", button.title);
       button.setAttribute("aria-label", label);
       const isTool =
-        label === "Select element" || label === "Draw" || label === "Comment";
+        label === "Select element" || label === "Draw" || label === "Comment" || label === "Move drawing" || label === "Remove annotation";
       if (isTool)
         button.setAttribute("aria-pressed", String(tools.mode === label));
       button.disabled = busy || (!!frozen && isTool);

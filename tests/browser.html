@@ -18,8 +18,57 @@
   import { captureViewport } from "../packages/browser/src/capture.ts";
   import { createFeedback } from "../packages/browser/src/index.ts";
 
+  import { pageTools } from "../packages/browser/src/page-tools.ts";
+
+  function checkAnnotationRemoval() {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = host.attachShadow({ mode: "open" });
+    const tools = pageTools(root, () => {});
+    tools.show();
+    for (const mode of ["Select element", "Comment"]) {
+      tools.start(mode);
+      document.body.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    }
+    tools.start("Draw");
+    const layer = root.querySelector("svg");
+    // Synthetic pointer events have no native pointer capture.
+    layer.setPointerCapture = () => {};
+    layer.dispatchEvent(new PointerEvent("pointerdown", { isPrimary: true }));
+    layer.dispatchEvent(new PointerEvent("pointermove", { isPrimary: true, clientX: 100 }));
+    tools.start("Comment");
+    const line = layer.querySelector("polyline");
+    line.dispatchEvent(new PointerEvent("pointermove", { isPrimary: true, clientX: 60, clientY: 1 }));
+    const preview = root.querySelector(".pin-preview");
+    if (preview?.style.left !== "60px" || preview.style.top !== "0px" ||
+        tools.snapshot().metadata.elements[2].pin[0] !== 0)
+      throw Error("Preview must project onto the line without moving its saved pin");
+    line.dispatchEvent(new MouseEvent("click", { clientX: 60, clientY: 1 }));
+    const field = root.querySelector(".pin-editor input");
+    field.value = "Check this curve";
+    field.dispatchEvent(new Event("input"));
+    field.form.requestSubmit();
+    const entries = tools.snapshot().metadata.elements;
+    if (!entries.every(e => e.pin.length === 2) || entries[2].note !== field.value ||
+        entries[2].drawing.points.length !== 3 || entries[2].pin.join() !== "60,0")
+      throw Error("Missing drawing comment or viewport coordinates");
+    tools.start("Remove annotation");
+    if (tools.snapshot().metadata.elements.length !== 3 || !layer.querySelector("polyline"))
+      throw Error("Missing test annotations");
+    layer.querySelector("rect").dispatchEvent(new MouseEvent("click"));
+    const pin = root.querySelector(".comment-pin");
+    if (pin.textContent !== "1" || tools.snapshot().metadata.elements[0].tag !== "Page note")
+      throw Error("Removing a selection should preserve and renumber the page note");
+    pin.click();
+    layer.querySelector("polyline").dispatchEvent(new MouseEvent("click"));
+    if (tools.snapshot().metadata.elements.length || layer.childElementCount || root.querySelector(".comment-pin"))
+      throw Error("Removed annotations remained in the draft");
+    tools.hide();
+    host.remove();
+  }
   const result = document.querySelector("#result");
   try {
+    checkAnnotationRemoval();
     const shadow = document.querySelector("private-shadow").attachShadow({ mode: "open" });
     const swatch = document.createElement("div");
     swatch.style.cssText = "width:24px;height:24px;background:rgb(0,255,0)";
