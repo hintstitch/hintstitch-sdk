@@ -68,6 +68,11 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
   let context: (ReturnType<typeof tools.snapshot>["metadata"] & { app?: AppContext }) | undefined;
   let chat: ReturnType<typeof assistantChat> | undefined;
   let aiEnabled = false;
+  let supportsAnnotationGeometry = false;
+  function readCapabilities(response: Response) {
+    aiEnabled = response.headers.get("Hintstitch-AI-Enabled") !== "false";
+    supportsAnnotationGeometry = response.headers.get("Hintstitch-Annotation-Version") === "1";
+  }
   let capturePath = "";
   let captureRemoved = false;
   let generation = 0;
@@ -359,7 +364,10 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
             comment,
             path: capturePath || location.pathname,
             image,
-            metadata: JSON.stringify(context),
+            metadata: JSON.stringify(context && !supportsAnnotationGeometry ? {
+              ...context,
+              elements: context.elements.map(({ tag, note, bounds }) => ({ tag, note, bounds })),
+            } : context),
             key,
           };
           const body = new FormData();
@@ -477,7 +485,7 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
             if (typeof accessToken !== "string" || !accessToken)
               throw Error("Verification did not establish a session.");
             setSession(accessToken);
-            aiEnabled = response.headers.get("Hintstitch-AI-Enabled") !== "false";
+            readCapabilities(response);
             busy = false;
             if (chat) {
               stage = "receipt";
@@ -553,7 +561,7 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
       const response = await fetchApi("/sessions");
       if (!response.ok && response.status !== 401) throw Error();
       if (response.ok) {
-        aiEnabled = response.headers.get("Hintstitch-AI-Enabled") !== "false";
+        readCapabilities(response);
         if (chat) {
           stage = "receipt";
           void chat.request();

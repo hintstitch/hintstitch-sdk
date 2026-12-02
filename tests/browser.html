@@ -133,17 +133,24 @@
     // Exercise text-only submissions independently of screenshot encoding.
     HTMLCanvasElement.prototype.toBlob = callback => callback(null);
     for (const buildId of ["build-a", "build-b"]) {
+      const geometry = buildId === "build-b";
+      let receivedContext;
       let submitted;
       window.fetch = async (input, init) => {
         if (String(input).endsWith("/feedback")) {
+          receivedContext = JSON.parse(init.body.get("context"));
           submitted = init.body.get("buildId");
           return Response.json({ feedbackId: "test-report", finalized: true });
         }
-        return new Response(null, {status: 204, headers: {"Hintstitch-AI-Enabled": "false"}});
+        return new Response(null, {status: 204, headers: {"Hintstitch-AI-Enabled": "false", ...(geometry && {"Hintstitch-Annotation-Version":"1"})}});
       };
       const built = createFeedback({ projectId: "demo", serverUrl, identity, buildId });
       await built.open();
       const root = document.querySelector("[data-hintstitch-widget]").shadowRoot;
+      root.querySelector('[aria-label="Draw"]').click();
+      const svg = root.querySelector(".page-marks");
+      svg.setPointerCapture = () => {};
+      svg.dispatchEvent(new PointerEvent("pointerdown", { isPrimary: true, clientX: 12, clientY: 24 }));
       root.querySelector('[aria-label="Review feedback"],[aria-label="Send & chat with AI"]').click();
       for (let i = 0; i < 100 && !root.querySelector("textarea"); i++)
         await new Promise(resolve => setTimeout(resolve, 10));
@@ -154,6 +161,11 @@
       for (let i = 0; i < 100 && !submitted; i++)
         await new Promise(resolve => setTimeout(resolve, 10));
       if (submitted !== buildId) throw Error("Feedback lost its build identifier");
+      const drawing = receivedContext.elements[0];
+      if (drawing.tag !== "Drawing" || !Array.isArray(drawing.bounds) ||
+          (geometry ? drawing.pin.join() !== "12,24" || !drawing.drawing.points.length
+                    : Object.keys(drawing).sort().join() !== "bounds,note,tag"))
+        throw Error("Unexpected geometry for server version");
       built.destroy();
     }
     result.textContent = "passed";
