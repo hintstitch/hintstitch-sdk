@@ -129,6 +129,58 @@
     if (!panel.textContent.includes("Could not confirm your app account") || panel.querySelector("input[type=email]"))
       throw Error("Rejected app identity must stay in signed identity mode");
     signed.destroy();
+    for (const appIdentity of [identity, undefined]) {
+      let replied = false;
+      let expired = false;
+      let verified = !!appIdentity;
+      window.fetch = async (input, init) => {
+        const path = new URL(input).pathname;
+        if (path.endsWith("/challenges")) return Response.json({ challengeId: "challenge" });
+        if (path.endsWith("/sessions") && init.method === "POST") {
+          verified = true;
+          return Response.json({accessToken: "verified"});
+        }
+        if (!verified || expired) return new Response(null, {status: 401});
+        if (path.endsWith("/sessions")) return new Response(null, {status: 204});
+        if (path.endsWith("/history")) return Response.json([{id:"item", summary:"Earlier report", status:"Open", updated:100}]);
+        if (path.endsWith("/board")) return Response.json([{title:"Board title", summary:"Reviewed summary",status:"Resolved"}]);
+        if (path.endsWith("/messages")) {
+          replied = init.body.get("body") === "Following up" && !!init.body.get("draft");
+          return new Response(null, {status:204});
+        }
+        return Response.json({report:{comment:"Original comment",status:"Open"},messages:replied ? [{id:1,kind:"Visitor",body:"Following up"}] : [],attachments:[]});
+      };
+      const widget = createFeedback({ projectId:"demo", serverUrl, identity:appIdentity });
+      const root = document.querySelector("[data-hintstitch-widget]").shadowRoot;
+      const find = label => [...root.querySelectorAll("button")].find(b => b.textContent === label);
+      const waitFor = async predicate => {
+        for (let i=0; i<100 && !predicate(); i++) await new Promise(resolve => setTimeout(resolve,10));
+        if (!predicate()) throw Error("Feedback list did not reach expected state: " + root.querySelector("main").textContent);
+      };
+      await widget.openFeedbackList();
+      if (!appIdentity) {
+        root.querySelector("input[type=email]").value = email;
+        root.querySelector("form").requestSubmit();
+        await waitFor(() => root.querySelector("fieldset"));
+        root.querySelectorAll("fieldset input").forEach(i => i.value = "1");
+        root.querySelector("form").requestSubmit();
+      }
+      await waitFor(() => find("Earlier report"));
+      find("Earlier report").click();
+      await waitFor(() => find("Send reply"));
+      root.querySelector("textarea").value = "Following up";
+      find("Send reply").click();
+      await waitFor(() => root.querySelector("main").textContent.includes("Following up"));
+      find("Back to my feedback").click();
+      find("Feedback board").click();
+      await waitFor(() => root.querySelector("main").textContent.includes("Reviewed summary"));
+      if (!appIdentity) {
+        expired = true;
+        find("My feedback").click();
+        await waitFor(() => root.querySelector("input[type=email]"));
+      }
+      widget.destroy();
+    }
     base.remove();
     // Exercise text-only submissions independently of screenshot encoding.
     HTMLCanvasElement.prototype.toBlob = callback => callback(null);

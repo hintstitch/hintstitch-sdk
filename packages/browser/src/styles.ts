@@ -32,6 +32,9 @@ header {
 header strong { font-size: 15px; font-weight: 550; letter-spacing: -.025em; }
 header button { width: 32px; height: 32px; border: 0; color: var(--secondary); font-size: 18px; }
 main { padding: 14px 16px; overflow: auto; min-height: 0; }
+.feedback-list { display: grid; gap: 8px; overflow-wrap: anywhere; }
+.feedback-list p, .feedback-list h3 { margin: 0; white-space: pre-wrap; }
+.feedback-list button { text-align: start; }
 h2 { font-size: 15px; line-height: 1.4; font-weight: 550; margin: 0 0 12px; }
 label { display: grid; gap: 6px; margin: 12px 0; font-weight: 450; }
 input, textarea, button { font: inherit; color: inherit; }

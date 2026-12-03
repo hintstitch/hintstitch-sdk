@@ -32,6 +32,8 @@ export function useFeedback({ projectId, buildId, serverUrl, context, identity }
         ),
       [],
     ),
+    openFeedbackList: useCallback((trigger?: HTMLElement | { currentTarget: HTMLElement }) =>
+      widget.current?.openFeedbackList(trigger instanceof HTMLElement ? trigger : trigger?.currentTarget), []),
     close: useCallback(() => widget.current?.close(), []),
   };
 }

@@ -1,3 +1,4 @@
+import { feedbackList } from "./feedback-list.js";
 import { attachmentTypes, attachmentHint, selectionError } from "./attachments.js";
 import { assistantChat } from "./assistant-chat.js";
 import { pageTools } from "./page-tools.js";
@@ -81,6 +82,16 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
   let capturePath = "";
   let captureRemoved = false;
   let generation = 0;
+  let wantsList = false;
+  function showList() {
+    if (!dialog.open || destroyed) return;
+    wantsList = true;
+    tools.hide();
+    dialog.close();
+    dialog.classList.remove("bar");
+    dialog.showModal();
+    feedbackList(main, fetchApi, () => { stage = "email"; draw(); });
+  }
   function clearImage() {
     if (url) URL.revokeObjectURL(url);
     url = "";
@@ -128,6 +139,8 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
   }
   function close() {
     generation++;
+    if (wantsList) main.replaceChildren();
+    wantsList = false;
     tools.hide();
     dialog.close();
     releaseTrigger?.();
@@ -221,6 +234,7 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
           await capture();
         },
       ],
+      ["My feedback", "M4 5h16M4 12h16M4 19h16", showList],
       ["Close feedback", "M6 6l12 12m0-12L6 18", close],
     ] as const;
     for (const [label, path, action] of actions) {
@@ -526,7 +540,8 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
             setSession(accessToken);
             readCapabilities(response);
             busy = false;
-            if (chat) {
+            if (wantsList) showList();
+            else if (chat) {
               stage = "receipt";
               void chat.request();
             } else showToolbar();
@@ -585,22 +600,26 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
       }
     }
   }
-  async function open(source?: HTMLElement | Event) {
+  async function open(source?: HTMLElement | Event, list = false) {
     if (destroyed || dialog.open) return;
+    wantsList = list;
+    const current = generation;
     const trigger = source instanceof Event ? source.currentTarget : source;
     if (trigger instanceof HTMLElement) anchorTo(trigger);
     dialog.classList.remove("bar");
     dialog.showModal();
-    if (stage === "receipt" && chat) {
+    if (!list && stage === "receipt" && chat) {
       chat.render();
       return;
     }
     main.textContent = "Checking session…";
     try {
       const response = await fetchApi("/sessions");
+      if (current !== generation) return;
       if (!response.ok && response.status !== 401) throw Error();
       if (response.ok) {
         readCapabilities(response);
+        if (list) { showList(); return; }
         if (chat) {
           stage = "receipt";
           void chat.request();
@@ -624,5 +643,5 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
     clearImage();
     host.remove();
   }
-  return { open, close, destroy };
+  return { open, openFeedbackList: (source?: HTMLElement | Event) => open(source, true), close, destroy };
 }
