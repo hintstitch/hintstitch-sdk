@@ -38,6 +38,17 @@ button.removeEventListener("click", open);
 widget.destroy();
 ```
 
+## Show feedback inside your app
+
+Open the panel from the toolbar using **My feedback**, or attach it to your own button:
+
+```tsx
+const { openFeedbackList } = useFeedback({ projectId, serverUrl, identity });
+return <button onClick={openFeedbackList}>My feedback</button>;
+```
+
+With the browser package, call `widget.openFeedbackList(button)`. Both entry points use the same project and verification as the capture toolbar. Visitors can read and reply to their reports, download attachments, and switch to the feedback board for updates published by the team. The board requires a server with the visitor history and board endpoints.
+
 ## Development
 
 Run `npm ci && npm run build` to build both packages and the Hello, Hintstitch. demo.
