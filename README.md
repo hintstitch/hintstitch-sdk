@@ -70,3 +70,7 @@ Pass `identity: { email, getToken }` to `useFeedback` or `createFeedback` to ope
 ### Identify the running deployment
 
 With a server that supports CI build uploads, pass the immutable identifier embedded in the frontend bundle as `buildId` to `createFeedback` or `useFeedback`. For Vite, use `buildId: import.meta.env.VITE_HINTSTITCH_BUILD_ID` and set that variable during the build. Configure CI to publish the same ID and exact Git commit to the feedback project before deployment. An old open tab continues to submit its original ID. Omit the option for older servers. The CI upload token belongs only in the deployment job.
+
+## Feedback attachments
+
+With a server advertising `Hintstitch-Attachment-Version: 1`, visitors can attach PNG, JPEG, WebP, PDF, DOCX, XLSX, UTF-8 TXT or CSV files during review. Choose up to five nonempty files, up to 10 MiB per file and 20 MiB combined. Attached images are originals and may contain private content. Viewport capture masking applies only to the SDK screenshot. Team and visitor replies support the same files, including file-only replies. Files are visible to participants with report access and are excluded from AI, plugin and email payloads.

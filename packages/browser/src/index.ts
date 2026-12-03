@@ -1,3 +1,4 @@
+import { attachmentTypes, attachmentHint, selectionError } from "./attachments.js";
 import { assistantChat } from "./assistant-chat.js";
 import { pageTools } from "./page-tools.js";
 import { widgetStyles } from "./styles.js";
@@ -18,6 +19,7 @@ type Draft = {
   comment: string;
   path: string;
   image?: Blob;
+  files: File[];
   metadata: string;
   key: string;
 };
@@ -67,9 +69,12 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
   });
   let context: (ReturnType<typeof tools.snapshot>["metadata"] & { app?: AppContext }) | undefined;
   let chat: ReturnType<typeof assistantChat> | undefined;
+  let selectedFiles: File[] = [];
+  let supportsFiles = false;
   let aiEnabled = false;
   let supportsAnnotationGeometry = false;
   function readCapabilities(response: Response) {
+    supportsFiles = response.headers.get("Hintstitch-Attachment-Version") === "1";
     aiEnabled = response.headers.get("Hintstitch-AI-Enabled") !== "false";
     supportsAnnotationGeometry = response.headers.get("Hintstitch-Annotation-Version") === "1";
   }
@@ -305,7 +310,36 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
       field.oninput = () => {
         comment = field.value;
       };
-      field.required = !image && !context?.elements.length;
+      field.required = !image && !context?.elements.length && !selectedFiles.length;
+      if (supportsFiles || selectedFiles.length) {
+        const label = document.createElement("label");
+        label.textContent = "Attach files";
+        const picker = document.createElement("input");
+        picker.type = "file";
+        picker.accept = attachmentTypes;
+        picker.multiple = true;
+        picker.disabled = !!frozen || !supportsFiles;
+        picker.onchange = () => {
+          const next = [...selectedFiles, ...Array.from(picker.files ?? [])];
+          const error = selectionError(next);
+          if (!error) selectedFiles = next;
+          draw();
+          if (error) message(error);
+        };
+        label.append(picker, attachmentHint);
+        field.parentElement!.after(label);
+        selectedFiles.forEach((file, i) => {
+          const row = document.createElement("div");
+          row.textContent = file.name + " (" + file.size + " bytes) ";
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.textContent = "Remove";
+          remove.disabled = !!frozen;
+          remove.onclick = () => { selectedFiles.splice(i, 1); draw(); };
+          row.append(remove);
+          label.append(row);
+        });
+      }
       const metadata = form.querySelector(".metadata")!;
       metadata.textContent = [
         projectId,
@@ -360,7 +394,10 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
       form.querySelectorAll("button").forEach((b) => (b.disabled = true));
       try {
         if (stage === "review") {
+          if (selectedFiles.length && !supportsFiles)
+            throw Error("This server currently cannot accept your selected files.");
           frozen ??= {
+            files: selectedFiles.slice(),
             comment,
             path: capturePath || location.pathname,
             image,
@@ -374,7 +411,8 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
           body.set("comment", frozen.comment);
           body.set("path", frozen.path);
           if (buildId) body.set("buildId", buildId);
-          body.set("context", frozen.metadata);
+          if (frozen.metadata) body.set("context", frozen.metadata);
+          for (const file of frozen.files) body.append("attachments", file);
           if (frozen.image)
             body.set("screenshot", frozen.image, "viewport.png");
           const response = await fetchApi("/feedback", {
@@ -391,7 +429,7 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
             if ([400, 413, 422].includes(response.status)) {
               frozen = undefined;
               throw Error(
-                "Check the comment or remove the screenshot and try again.",
+                "Check the comment, screenshot and selected files, then try again.",
               );
             }
             throw Error(
@@ -399,6 +437,7 @@ export function createFeedback({ projectId, buildId, serverUrl, context: readApp
             );
           }
           const accepted = await response.json();
+          selectedFiles = [];
           receipt = accepted.feedbackId;
           stage = "receipt";
           clearImage();
