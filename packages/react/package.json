@@ -1,6 +1,6 @@
 {
   "name": "@hintstitch/react",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "files": [
     "dist"
@@ -16,7 +16,7 @@
     "prepack": "npm run build"
   },
   "dependencies": {
-    "@hintstitch/browser": "0.2.0"
+    "@hintstitch/browser": "0.3.0"
   },
   "peerDependencies": {
     "react": ">=18"
